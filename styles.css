@@ -42,3 +42,36 @@ body.anim-slow{--piece-anim:.42s}
 .elo-float.elo-pop{animation:eloFloat 1.4s cubic-bezier(.2,.8,.2,1) both}
 @keyframes eloFloat{0%{opacity:0;transform:translate(-50%,14px) scale(.85)}15%,65%{opacity:1;transform:translate(-50%,0) scale(1)}100%{opacity:0;transform:translate(-50%,-16px) scale(.96)}}
 @media(max-width:600px){.home-elo{gap:10px;padding:14px}.home-elo>.elo-record{font-size:9px;white-space:normal;text-align:right}}
+
+/* Account and verification screens */
+.auth-shell{max-width:470px;margin:0 auto;padding:54px 0 45px}
+.auth-brand{display:flex;align-items:center;gap:12px;justify-content:center;margin-bottom:22px;color:#c4d0ca;font:10px 'DM Mono';letter-spacing:.16em}
+.auth-card{background:linear-gradient(145deg,#202f39,#19252e);border:1px solid #40534d;border-radius:18px;padding:30px;box-shadow:0 24px 80px #0003}
+.auth-card h1{font-size:clamp(40px,7vw,58px);margin:13px 0}
+.auth-card .muted{font-size:12px;margin:0 0 18px}
+.auth-label{display:block;color:#b9c8c0;font:9px 'DM Mono';letter-spacing:.12em;margin:17px 0 7px}
+.auth-card input:not([type=range]){margin:0;letter-spacing:.02em}
+.auth-card input[type=email],.auth-card input[type=password],.auth-card input:not([type]){font:13px 'DM Sans';letter-spacing:0}
+.auth-submit{width:100%;margin-top:22px;min-height:47px}
+.rating-choice{margin-top:20px;padding:15px;background:#111b22;border:1px solid #ffffff12;border-radius:10px}
+.rating-choice-head{display:flex;justify-content:space-between;align-items:center}
+.rating-choice-head .auth-label{margin:0}
+.rating-choice-head strong{font:700 21px Manrope;color:var(--accent)}
+.auth-card .rating-choice input[type=range]{padding:0;margin:15px 0 6px;accent-color:var(--accent)}
+.rating-range{display:flex;justify-content:space-between;color:var(--muted);font:8px 'DM Mono'}
+.rating-choice small{display:block;color:var(--muted);font-size:10px;line-height:1.5;margin-top:12px}
+.auth-footer{text-align:center;color:var(--muted);font-size:11px;margin-top:22px}
+.text-button{border:0;background:none;color:var(--accent);font:600 11px 'DM Sans';cursor:pointer;padding:6px}
+.text-button:hover{text-decoration:underline}
+.forgot-button{display:block;margin:10px auto 0;color:var(--muted)}
+.auth-message{min-height:18px;margin-top:14px;font-size:11px;line-height:1.5;color:var(--accent);overflow-wrap:anywhere}
+.auth-message.error{color:#f0a39b}.auth-message.success{color:var(--accent)}
+.verify-panel{text-align:center;padding-top:10px}
+.verify-panel h2{font:700 25px Manrope;margin:8px 0}
+.verify-icon{font-size:38px;color:var(--accent)}
+.verify-panel .muted{margin-bottom:12px}
+.verify-panel .muted strong{color:var(--text);overflow-wrap:anywhere}
+#verifyCode{text-align:center;font:700 25px 'DM Mono';letter-spacing:.45em;padding-left:.45em}
+.verify-panel .text-button{display:block;margin:10px auto}
+.auth-footnote{text-align:center;color:var(--muted);font-size:10px;line-height:1.6;margin:18px 10px}
+@media(max-width:600px){.auth-shell{padding:35px 0}.auth-card{padding:23px 19px}.auth-card h1{font-size:44px}}
