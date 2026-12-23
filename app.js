@@ -95,7 +95,7 @@ function authMessage(message,isError=false){
  el.textContent=message; el.classList.toggle("error",isError); el.classList.toggle("success",!isError&&!!message);
 }
 function setAuthMode(next){
- authMode=next; $("#authForm").classList.remove("hidden"); $("#verifyPanel").classList.add("hidden");
+ authMode=next; $("#authForm").classList.remove("hidden"); $("#verifyPanel").classList.add("hidden"); $("#recoveryPanel").classList.add("hidden");
  const signup=next==="signup";
  $("#authEyebrow").textContent=signup?"CREATE YOUR ACCOUNT":"WELCOME BACK";
  $("#authTitle").innerHTML=signup?'Your game.<br><em>Your rating.</em>':'Welcome<br><em>back.</em>';
@@ -338,7 +338,7 @@ async function coachLastMove(){
 
 function undo(){if(mode!=="bot"||botBusy||chess.history().length===0)return;chess.undo();if(chess.turn()!==humanColor&&chess.history().length)chess.undo();lastMove=null;selected=null;legalTargets=[];render();updateHistory();updateStatus();updateClocks();hideGameOver()}
 $("#authForm").addEventListener("submit",submitAuth);
-$("#verifyForm").addEventListener("submit",verifySignup);
+$("#verifyForm").addEventListener("submit",verifySignup);\n$("#recoveryForm").addEventListener("submit",submitNewPassword);
 $("#authSwitch").onclick=()=>setAuthMode(authMode==="signup"?"signin":"signup");
 $("#resendCode").onclick=resendVerification;
 $("#backToAuth").onclick=()=>{setAuthMode("signup");$("#authEmail").value=pendingSignupEmail};
