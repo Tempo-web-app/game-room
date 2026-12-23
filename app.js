@@ -4,7 +4,7 @@ const $ = (s) => document.querySelector(s);
 const chess = new Chess();
 const PIECES = { w:{k:"♔",q:"♕",r:"♖",b:"♗",n:"♘",p:"♙"}, b:{k:"♚",q:"♛",r:"♜",b:"♝",n:"♞",p:"♟"} };
 const VALUE = {p:100,n:320,b:335,r:500,q:900,k:20000};
-let mode="bot", humanColor="w", selected=null, legalTargets=[], flipped=false, lastMove=null;
+let mode="bot", humanColor="w", selected=null, legalTargets=[], flipped=false, lastMove=null, lastAnimatedMove=null;
 let peer=null, conn=null, room="", isHost=false, onlineReady=false, botBusy=false, hintBusy=false;
 let clocks={w:600,b:600}, clockTimer=null, soundOn=false, lastTip=null;
 let stockfishWorker=null, engineReady=null, engineBusy=false;
@@ -56,10 +56,32 @@ function toast(msg){const el=$("#toast");el.textContent=msg;el.classList.add("sh
 function showView(id){document.querySelectorAll(".view").forEach(v=>v.classList.toggle("active",v.id===id))}
 function setConnection(text,ok=true){$("#connectionStatus").innerHTML="<i></i> "+text;$("#connectionStatus i").style.background=ok?"#a9d7ad":"#e18c81"}
 function safeText(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
-function newGame(){chess.reset();selected=null;legalTargets=[];lastMove=null;clocks={w:600,b:600};hideGameOver();initPersonalization();render();updateStatus();updateHistory();updateClocks();if(mode==="bot"&&humanColor==="b")setTimeout(botMove,450)}
+function newGame(){chess.reset();selected=null;legalTargets=[];lastMove=null;clocks={w:600,b:600};hideGameOver();render();updateStatus();updateHistory();updateClocks();if(mode==="bot"&&humanColor==="b")setTimeout(botMove,450)}
 function startClock(){clearInterval(clockTimer);clockTimer=setInterval(()=>{if(chess.isGameOver()||!$("#game").classList.contains("active"))return;const turn=chess.turn();clocks[turn]=Math.max(0,clocks[turn]-1);updateClocks();if(clocks[turn]===0){clearInterval(clockTimer);showGameOver(turn==="w"?"Black wins on time":"White wins on time","The clock ran out.");}},1000)}
 function updateClocks(){const fmt=n=>Math.floor(n/60)+":"+String(n%60).padStart(2,"0");$("#whiteClock").textContent=fmt(clocks.w);$("#blackClock").textContent=fmt(clocks.b);$("#whiteClock").classList.toggle("active-clock",chess.turn()==="w");$("#blackClock").classList.toggle("active-clock",chess.turn()==="b")}
-function render(){const board=$("#board");const previous=new Map([...board.querySelectorAll(".square")].map(el=>[el.dataset.square,el.getBoundingClientRect()]));board.innerHTML="";const files="abcdefgh";const ranks=flipped?[1,2,3,4,5,6,7,8]:[8,7,6,5,4,3,2,1];const cols=flipped?[7,6,5,4,3,2,1,0]:[0,1,2,3,4,5,6,7];const moves=chess.moves({verbose:true});for(const rank of ranks)for(const file of cols){const sq=files[file]+rank;const piece=chess.get(sq);const btn=document.createElement("button");btn.className="square "+(((file+rank)%2===0)?"light":"dark");btn.dataset.square=sq;btn.setAttribute("role","gridcell");btn.setAttribute("aria-label",sq+(piece?" "+piece.color+" "+piece.type:" empty"));if(selected===sq)btn.classList.add("selected");if(lastMove&&(lastMove.from===sq||lastMove.to===sq))btn.classList.add("lastmove");if(legalTargets.includes(sq))btn.classList.add(piece?"capture":"legal");if(piece){const span=document.createElement("span");span.className="piece "+(piece.color==="w"?"white":"black")+" "+(document.documentElement.dataset.pieceStyle||"standard");span.textContent=PIECES[piece.color][piece.type];btn.append(span)}if(file===0){const c=document.createElement("span");c.className="coord rank";c.textContent=rank;btn.append(c)}if(rank===(flipped?1:8)){const c=document.createElement("span");c.className="coord file";c.textContent=files[file];btn.append(c)}btn.addEventListener("click",()=>squareClick(sq));board.append(btn);const old=previous.get(sq);const node=btn.querySelector(".piece");if(old&&node&&document.body.dataset.animation!=="off"){const now=btn.getBoundingClientRect();const dx=old.left-now.left,dy=old.top-now.top;if(dx||dy){node.style.animation="none";node.style.transform=`translate(${dx}px,${dy}px)`;node.style.transition="none";requestAnimationFrame(()=>{node.style.transition="transform var(--piece-anim,.2s) cubic-bezier(.2,.75,.25,1)";node.style.transform="translate(0,0)";});}}}}
+function render(){
+ const board=$("#board");
+ const previous=new Map([...board.querySelectorAll(".square")].map(el=>[el.dataset.square,el.querySelector(".piece")?.getBoundingClientRect()]).filter(([,rect])=>rect));
+ const shouldAnimate=!!lastMove&&lastMove!==lastAnimatedMove&&document.body.dataset.animation!=="off";
+ board.innerHTML="";
+ const files="abcdefgh",ranks=flipped?[1,2,3,4,5,6,7,8]:[8,7,6,5,4,3,2,1],cols=flipped?[7,6,5,4,3,2,1,0]:[0,1,2,3,4,5,6,7];
+ for(const rank of ranks)for(const file of cols){
+  const sq=files[file]+rank,piece=chess.get(sq),btn=document.createElement("button");
+  btn.className="square "+(((file+rank)%2===0)?"light":"dark");btn.dataset.square=sq;
+  btn.setAttribute("role","gridcell");btn.setAttribute("aria-label",sq+(piece?" "+piece.color+" "+piece.type:" empty"));
+  if(selected===sq)btn.classList.add("selected");
+  if(lastMove&&(lastMove.from===sq||lastMove.to===sq))btn.classList.add("lastmove");
+  if(piece&&piece.type==="k"&&piece.color===chess.turn()&&chess.isCheck())btn.classList.add("check-square");
+  if(legalTargets.includes(sq))btn.classList.add(piece?"capture":"legal");
+  if(piece){const span=document.createElement("span");span.className="piece "+(piece.color==="w"?"white":"black")+" "+(document.documentElement.dataset.pieceStyle||"standard");span.textContent=PIECES[piece.color][piece.type];btn.append(span)}
+  if(file===0){const c=document.createElement("span");c.className="coord rank";c.textContent=rank;btn.append(c)}
+  if(rank===(flipped?1:8)){const c=document.createElement("span");c.className="coord file";c.textContent=files[file];btn.append(c)}
+  btn.addEventListener("click",()=>squareClick(sq));board.append(btn);
+  const node=btn.querySelector(".piece"),oldSquare=shouldAnimate&&lastMove.to===sq?lastMove.from:sq,old=previous.get(oldSquare);
+  if(old&&node&&shouldAnimate){const now=btn.getBoundingClientRect(),dx=old.left-now.left,dy=old.top-now.top;if(dx||dy){node.style.animation="none";node.style.transform=`translate(${dx}px,${dy}px)`;node.style.transition="none";requestAnimationFrame(()=>{node.style.transition="transform var(--piece-anim,.2s) cubic-bezier(.2,.75,.25,1)";node.style.transform="translate(0,0)"})}}
+ }
+ if(shouldAnimate)lastAnimatedMove=lastMove;
+}
 function squareClick(sq){if(chess.isGameOver()||botBusy||hintBusy)return;if(mode==="online"&&(!onlineReady||chess.turn()!==humanColor))return;if(mode==="bot"&&chess.turn()!==humanColor)return;const p=chess.get(sq);if(selected){const options=chess.moves({square:selected,verbose:true}).filter(m=>m.to===sq);if(options.length){let promotion="q";if(options.some(m=>m.promotion)){const answer=prompt("Promote to queen, rook, bishop, or knight? (q/r/b/n)","q");promotion=["q","r","b","n"].includes((answer||"q").toLowerCase())?(answer||"q").toLowerCase():"q"}makeMove(selected,sq,promotion);return}}if(p&&p.color===chess.turn()){selected=sq;legalTargets=chess.moves({square:sq,verbose:true}).map(m=>m.to)}else{selected=null;legalTargets=[]}render()}
 function makeMove(from,to,promotion="q"){if(mode==="online"&&!isHost){if(!conn||!conn.open){toast("Opponent connection lost.");return}conn.send({type:"move",from,to,promotion});selected=null;legalTargets=[];return}try{const move=chess.move({from,to,promotion});if(!move)return;lastMove={from,to};selected=null;legalTargets=[];render();updateStatus();updateHistory();updateClocks();if(mode==="online")sendSync();if(chess.isGameOver()){finishPosition();return}if(mode==="bot"&&chess.turn()!==humanColor){botBusy=true;setTimeout(botMove,220)}}catch(e){toast("That move is not legal.");}}
 function updateStatus(){const turn=chess.turn()==="w"?"White":"Black";let text=turn+" to move.";if(chess.isCheck())text+=" Check.";if(chess.isCheckmate())text="Checkmate.";else if(chess.isStalemate())text="Draw by stalemate.";else if(chess.isThreefoldRepetition())text="Draw by threefold repetition.";else if(chess.isInsufficientMaterial())text="Draw: insufficient material.";else if(chess.isDraw())text="Draw.";$("#statusMessage").textContent=text;$("#turnPill").textContent=chess.isGameOver()?"FINISHED":(chess.turn()===humanColor?"YOUR TURN":mode==="bot"?"BOT THINKING":"OPPONENT'S TURN");$("#meDetail").textContent=(humanColor==="w"?"White":"Black")+" · "+(chess.turn()===humanColor?"Your turn":"Waiting");}
