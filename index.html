@@ -26,6 +26,7 @@
    <div class="board-controls"><button class="action tip-action" id="thinkBtn">✦ THINK FOR ME</button><button class="action" id="undoBtn">↶ UNDO</button><button class="action" id="newGameBtn">NEW GAME</button></div>
   </div>
   <aside class="side-panel">
+   <div class="panel-section xp-panel"><div class="section-head"><span>PLAYER PROGRESSION</span><span id="xpLevel" class="live-pill">LEVEL 1</span></div><div class="xp-line"><b id="xpName">Player</b><strong id="xpTotal">0 XP</strong></div><div class="xp-track"><i id="xpProgress"></i></div><small id="xpNext">0 / 100 XP to next level</small><div class="xp-stats"><span id="xpWins">0 wins</span><span>Moves · captures · checks · wins</span></div></div>
    <div class="panel-section"><div class="section-head"><span>GAME STATUS</span><span class="live-pill" id="turnPill">YOUR TURN</span></div><div class="status-message" id="statusMessage">White to move.</div><div class="thinking" id="thinking" hidden><span class="spinner"></span> Evaluating the position…</div></div>
    <div class="panel-section tip-panel"><div class="section-head"><span>COACH'S CORNER</span><span class="spark">✦</span></div><div id="tipContent"><div class="empty-tip"><span>♘</span><b>Need a clue?</b><p>Press “Think for me”. I'll examine legal moves, threats, captures and king safety before suggesting one.</p></div></div></div>
    <div class="panel-section"><div class="section-head"><span>MOVE HISTORY</span><span id="moveCount">0 MOVES</span></div><div class="move-list" id="moveList"><span class="muted">Moves will appear here.</span></div></div>
@@ -53,5 +54,5 @@
  </div>
  <div id="gameOver" class="game-over hidden"><div class="over-card"><div class="kicker">GAME OVER</div><h2 id="overTitle">Checkmate</h2><p id="overText"></p><button class="action primary" id="rematch">PLAY AGAIN</button><button class="action" id="closeOver">CLOSE</button></div></div>
 </section>
-</main><div id="toast" class="toast"></div>
+</main><div id="toast" class="toast"></div><div id="xpFloat" class="xp-float" aria-live="polite"></div>
 <script type="module" src="./app.js"></script></body></html>
