@@ -1,26 +1,38 @@
 <!doctype html>
-<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#090d18"><title>PartyRush — Game Room</title><link rel="stylesheet" href="./styles.css"></head>
-<body><div class="ambient a"></div><div class="ambient b"></div>
-<header class="top"><a class="brand" href="#"><span class="brand-mark">PR</span><span>PARTYRUSH</span></a><div class="top-right"><span class="live-dot"></span><span id="connection">LOCAL PLAYGROUND</span><button class="ghost" id="soundBtn">♫ Sound: Off</button></div></header>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#101820"><title>Chess Room</title><link rel="stylesheet" href="./styles.css"><script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script></head>
+<body>
+<header class="topbar"><a class="brand" href="./"><span class="brand-icon">♞</span> CHESS ROOM</a><div class="top-actions"><span id="connectionStatus" class="status"><i></i> READY</span><button class="quiet" id="soundToggle">SOUND OFF</button></div></header>
 <main>
-<section id="home" class="screen active">
- <div class="hero"><div class="eyebrow">THE PARTY STARTS HERE</div><h1>One room.<br><em>Ten ways</em> to win.</h1><p>Fast rounds. Ridiculous moments. A leaderboard that remembers everything.</p>
- <div class="hero-actions"><button class="primary" id="practiceBtn">▶ PLAY PRACTICE</button><button class="secondary" id="howBtn">HOW IT WORKS</button></div></div>
- <div class="game-preview"><div class="preview-top"><span>MINI-GAME SELECTOR</span><span class="pill">10 GAMES</span></div><div class="preview-grid" id="previewGrid"></div></div>
- <div class="room-card"><div><div class="eyebrow">MULTIPLAYER ROOM</div><h2>Bring your people.</h2><p>Online rooms support 2–10 players. Create a room or join with a code.</p></div><div class="room-actions"><button class="primary" id="createRoom">CREATE ROOM</button><div class="join-line"><input id="roomCode" maxlength="6" placeholder="ROOM CODE" aria-label="Room code"><button class="secondary" id="joinRoom">JOIN</button></div></div></div>
- <p class="footnote">Online multiplayer requires a connected game server. Practice mode is playable immediately.</p>
+<section id="home" class="view active">
+ <div class="hero"><div class="kicker">THINK AHEAD. PLAY BETTER.</div><h1>Your next move<br>starts <em>here.</em></h1><p>A proper chess room. Play a thinking bot, challenge a friend online, or get a board-aware hint when you're stuck.</p></div>
+ <div class="mode-grid">
+  <article class="mode-card featured"><div class="mode-icon">♟</div><div class="kicker">SINGLE PLAYER</div><h2>Play the bot</h2><p>Take White or Black against a search-based chess engine. Pick your difficulty and play at your pace.</p><button class="action primary" id="playBot">PLAY VS BOT <span>→</span></button></article>
+  <article class="mode-card"><div class="mode-icon">♙</div><div class="kicker">TWO PLAYERS · ONLINE</div><h2>Play a friend</h2><p>Create a private room or join another player's room using their code.</p><button class="action" id="openOnline">ONLINE MATCH <span>→</span></button></article>
+ </div>
+ <div class="feature-row"><div><b>01</b><span>FULL CHESS RULES</span><small>Castling, en passant, promotion, checkmate and draws.</small></div><div><b>02</b><span>BOARD-AWARE TIPS</span><small>Searches legal continuations before suggesting a move.</small></div><div><b>03</b><span>LIVE ONLINE PLAY</span><small>Private room codes and synchronized moves.</small></div></div>
 </section>
-<section id="lobby" class="screen">
- <div class="section-head"><button class="back" data-home>← BACK</button><div class="eyebrow">ROOM LOBBY</div><h1>Waiting for <em>players.</em></h1><p>Share this code with your crew.</p></div>
- <div class="lobby-layout"><div class="code-card"><span class="eyebrow">YOUR PARTY CODE</span><strong id="displayCode">------</strong><button class="secondary" id="copyCode">COPY CODE</button><small id="lobbyStatus">Local preview room · online server not connected</small></div><div class="players-card"><div class="card-head"><h3>Players</h3><span id="playerCount" class="pill">1 / 10</span></div><div id="playerList"></div><button class="primary full" id="startMatch">START PRACTICE MATCH</button></div></div>
+<section id="online" class="view">
+ <button class="back" data-home>← HOME</button><div class="kicker">ONLINE MATCH</div><h1>Find your <em>opponent.</em></h1><p class="muted">Create a room and share its code, or enter a friend's code to join.</p>
+ <div class="online-grid"><article class="panel"><div class="kicker">HOST A ROOM</div><div class="large-piece">♔</div><h2>Play as White</h2><p class="muted">You'll make the first move. Your opponent joins as Black.</p><button class="action primary" id="createOnline">CREATE ROOM</button><div id="hostInfo" class="room-info hidden"></div></article><article class="panel"><div class="kicker">JOIN A ROOM</div><div class="large-piece">♚</div><h2>Play as Black</h2><p class="muted">Enter the six-character code shared by the host.</p><input id="joinCode" maxlength="6" placeholder="ENTER CODE" autocomplete="off"><button class="action" id="joinOnline">JOIN ROOM →</button></article></div>
+ <p class="fineprint">Online play uses a peer-to-peer connection. Both players need an internet connection and this page open. The host's browser validates moves during the match.</p>
 </section>
-<section id="match" class="screen">
- <div class="match-top"><div><div class="eyebrow" id="roundLabel">ROUND 1 / 5</div><h2 id="gameTitle">LAST FLOOR</h2></div><div class="timer" id="timer">00:45</div><button class="ghost" id="quitMatch">EXIT</button></div>
- <div class="game-shell"><div class="game-meta"><span id="gameCategory" class="pill">SURVIVAL</span><span id="gameInstruction">Move with WASD or arrow keys. Stay on solid tiles.</span></div><div id="gameMount" class="game-mount"></div><div class="controls-hint" id="controlsHint">WASD / ARROW KEYS TO MOVE</div></div>
- <div class="score-strip"><div><span class="eyebrow">YOUR SCORE</span><strong id="currentScore">0</strong></div><div><span class="eyebrow">ROUND POINTS</span><strong id="roundScore">—</strong></div><div><span class="eyebrow">MATCH RANK</span><strong id="rank">#1</strong></div></div>
+<section id="game" class="view">
+ <div class="game-head"><button class="back" data-home>← EXIT</button><div class="game-title"><span class="kicker" id="gameMode">VS BOT</span><h2 id="gameHeading">Your game</h2></div><button class="quiet" id="flipBoard">FLIP BOARD</button></div>
+ <div class="game-layout">
+  <div class="board-column">
+   <div class="playerbar opponent"><div class="player-avatar" id="opAvatar">♚</div><div class="player-info"><b id="opName">Chess Bot</b><small id="opDetail">Black · Level 3</small></div><div class="clock" id="blackClock">10:00</div></div>
+   <div class="board-wrap"><div id="board" class="board" role="grid" aria-label="Chess board"></div></div>
+   <div class="playerbar self"><div class="player-avatar" id="meAvatar">♔</div><div class="player-info"><b id="meName">You</b><small id="meDetail">White · Your turn</small></div><div class="clock active-clock" id="whiteClock">10:00</div></div>
+   <div class="board-controls"><button class="action tip-action" id="thinkBtn">✦ THINK FOR ME</button><button class="action" id="undoBtn">↶ UNDO</button><button class="action" id="newGameBtn">NEW GAME</button></div>
+  </div>
+  <aside class="side-panel">
+   <div class="panel-section"><div class="section-head"><span>GAME STATUS</span><span class="live-pill" id="turnPill">YOUR TURN</span></div><div class="status-message" id="statusMessage">White to move.</div><div class="thinking" id="thinking" hidden><span class="spinner"></span> Evaluating the position…</div></div>
+   <div class="panel-section tip-panel"><div class="section-head"><span>COACH'S CORNER</span><span class="spark">✦</span></div><div id="tipContent"><div class="empty-tip"><span>♘</span><b>Need a clue?</b><p>Press “Think for me”. I'll examine legal moves, threats, captures and king safety before suggesting one.</p></div></div></div>
+   <div class="panel-section"><div class="section-head"><span>MOVE HISTORY</span><span id="moveCount">0 MOVES</span></div><div class="move-list" id="moveList"><span class="muted">Moves will appear here.</span></div></div>
+   <div class="panel-section settings-panel" id="botSettings"><div class="section-head"><span>BOT STRENGTH</span></div><select id="difficulty"><option value="1">Level 1 · Beginner</option><option value="2">Level 2 · Casual</option><option value="3" selected>Level 3 · Club player</option><option value="4">Level 4 · Advanced</option></select></div>
+  </aside>
+ </div>
+ <div id="gameOver" class="game-over hidden"><div class="over-card"><div class="kicker">GAME OVER</div><h2 id="overTitle">Checkmate</h2><p id="overText"></p><button class="action primary" id="rematch">PLAY AGAIN</button><button class="action" id="closeOver">CLOSE</button></div></div>
 </section>
-<section id="results" class="screen"><div class="section-head"><div class="eyebrow">ROUND COMPLETE</div><h1 id="resultHeading">Nice run.</h1><p id="resultSub">The scoreboard has been updated.</p></div><div class="results-card"><div class="card-head"><h3>Leaderboard</h3><span class="pill" id="resultRound">ROUND 1</span></div><div id="leaderboard"></div><button class="primary full" id="nextRound">NEXT ROUND →</button></div></section>
-<section id="final" class="screen"><div class="final-hero"><div class="eyebrow">PARTY CHAMPION</div><div class="trophy">🏆</div><h1 id="winnerName">YOU WIN.</h1><p>Five rounds. One champion. Absolutely no humility required.</p><div id="finalBoard" class="results-card"></div><button class="primary" id="playAgain">PLAY AGAIN</button><button class="secondary" data-home>HOME</button></div></section>
-</main>
-<div class="toast" id="toast"></div>
-<script src="./app.js" defer></script></body></html>
+</main><div id="toast" class="toast"></div>
+<script type="module" src="./app.js"></script></body></html>
