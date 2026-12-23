@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#090d18"><title>PartyRush — Game Room</title><link rel="stylesheet" href="./styles.css"></head>
+<body><div class="ambient a"></div><div class="ambient b"></div>
+<header class="top"><a class="brand" href="#"><span class="brand-mark">PR</span><span>PARTYRUSH</span></a><div class="top-right"><span class="live-dot"></span><span id="connection">LOCAL PLAYGROUND</span><button class="ghost" id="soundBtn">♫ Sound: Off</button></div></header>
+<main>
+<section id="home" class="screen active">
+ <div class="hero"><div class="eyebrow">THE PARTY STARTS HERE</div><h1>One room.<br><em>Ten ways</em> to win.</h1><p>Fast rounds. Ridiculous moments. A leaderboard that remembers everything.</p>
+ <div class="hero-actions"><button class="primary" id="practiceBtn">▶ PLAY PRACTICE</button><button class="secondary" id="howBtn">HOW IT WORKS</button></div></div>
+ <div class="game-preview"><div class="preview-top"><span>MINI-GAME SELECTOR</span><span class="pill">10 GAMES</span></div><div class="preview-grid" id="previewGrid"></div></div>
+ <div class="room-card"><div><div class="eyebrow">MULTIPLAYER ROOM</div><h2>Bring your people.</h2><p>Online rooms support 2–10 players. Create a room or join with a code.</p></div><div class="room-actions"><button class="primary" id="createRoom">CREATE ROOM</button><div class="join-line"><input id="roomCode" maxlength="6" placeholder="ROOM CODE" aria-label="Room code"><button class="secondary" id="joinRoom">JOIN</button></div></div></div>
+ <p class="footnote">Online multiplayer requires a connected game server. Practice mode is playable immediately.</p>
+</section>
+<section id="lobby" class="screen">
+ <div class="section-head"><button class="back" data-home>← BACK</button><div class="eyebrow">ROOM LOBBY</div><h1>Waiting for <em>players.</em></h1><p>Share this code with your crew.</p></div>
+ <div class="lobby-layout"><div class="code-card"><span class="eyebrow">YOUR PARTY CODE</span><strong id="displayCode">------</strong><button class="secondary" id="copyCode">COPY CODE</button><small id="lobbyStatus">Local preview room · online server not connected</small></div><div class="players-card"><div class="card-head"><h3>Players</h3><span id="playerCount" class="pill">1 / 10</span></div><div id="playerList"></div><button class="primary full" id="startMatch">START PRACTICE MATCH</button></div></div>
+</section>
+<section id="match" class="screen">
+ <div class="match-top"><div><div class="eyebrow" id="roundLabel">ROUND 1 / 5</div><h2 id="gameTitle">LAST FLOOR</h2></div><div class="timer" id="timer">00:45</div><button class="ghost" id="quitMatch">EXIT</button></div>
+ <div class="game-shell"><div class="game-meta"><span id="gameCategory" class="pill">SURVIVAL</span><span id="gameInstruction">Move with WASD or arrow keys. Stay on solid tiles.</span></div><div id="gameMount" class="game-mount"></div><div class="controls-hint" id="controlsHint">WASD / ARROW KEYS TO MOVE</div></div>
+ <div class="score-strip"><div><span class="eyebrow">YOUR SCORE</span><strong id="currentScore">0</strong></div><div><span class="eyebrow">ROUND POINTS</span><strong id="roundScore">—</strong></div><div><span class="eyebrow">MATCH RANK</span><strong id="rank">#1</strong></div></div>
+</section>
+<section id="results" class="screen"><div class="section-head"><div class="eyebrow">ROUND COMPLETE</div><h1 id="resultHeading">Nice run.</h1><p id="resultSub">The scoreboard has been updated.</p></div><div class="results-card"><div class="card-head"><h3>Leaderboard</h3><span class="pill" id="resultRound">ROUND 1</span></div><div id="leaderboard"></div><button class="primary full" id="nextRound">NEXT ROUND →</button></div></section>
+<section id="final" class="screen"><div class="final-hero"><div class="eyebrow">PARTY CHAMPION</div><div class="trophy">🏆</div><h1 id="winnerName">YOU WIN.</h1><p>Five rounds. One champion. Absolutely no humility required.</p><div id="finalBoard" class="results-card"></div><button class="primary" id="playAgain">PLAY AGAIN</button><button class="secondary" data-home>HOME</button></div></section>
+</main>
+<div class="toast" id="toast"></div>
+<script src="./app.js" defer></script></body></html>
