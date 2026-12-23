@@ -99,3 +99,30 @@ body.anim-slow{--piece-anim:.42s}
 @keyframes auth-panel-in{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
 @keyframes verify-float{0%,100%{transform:translateY(0)}50%{transform:translateY(-4px)}}
 @media(prefers-reduced-motion:reduce){.auth-brand,.auth-card,.auth-card.auth-transition,.auth-card #authForm:not(.hidden),.auth-card .verify-panel:not(.hidden),.verify-icon{animation:none!important}.auth-card input,.auth-card select,.auth-card .auth-submit,.auth-card .text-button,.rating-choice{transition:none!important}}
+
+/* Dashboard game archive */
+.archive-panel{margin-top:24px;padding:25px 27px}
+.archive-head{display:flex;align-items:center;justify-content:space-between;gap:20px}
+.archive-head h2{font:700 25px Manrope;letter-spacing:-.04em;margin:7px 0}
+.archive-head p{font-size:12px;color:var(--muted);margin:0;line-height:1.6}
+.archive-head .action{width:auto;white-space:nowrap}
+.archive-summary{margin:20px 0 10px;color:var(--muted);font:10px 'DM Mono';letter-spacing:.05em}
+.recent-games{display:grid;gap:8px}
+.archive-row{display:flex;align-items:center;gap:13px;padding:12px 13px;border:1px solid #ffffff12;background:#111b22;border-radius:9px;animation:archive-in .28s ease both;transition:border-color .2s,transform .2s}
+.archive-row:hover{border-color:#b8d8c055;transform:translateY(-1px)}
+.archive-result{min-width:48px;text-align:center;padding:7px 5px;border-radius:5px;font:700 9px 'DM Mono';letter-spacing:.08em}
+.archive-result.win{background:#b8d8c01e;color:#b8d8c0}
+.archive-result.loss{background:#e18c811e;color:#e18c81}
+.archive-result.draw{background:#d4c89a1e;color:#d4c89a}
+.archive-game-main{display:grid;gap:4px;flex:1;min-width:0}
+.archive-game-main b{font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.archive-game-main small{font:9px 'DM Mono';color:var(--muted)}
+.archive-actions{display:flex;gap:6px}
+.archive-icon{border:1px solid var(--line);background:#202e39;color:var(--muted);border-radius:6px;padding:7px 9px;font:9px 'DM Mono';cursor:pointer;transition:color .18s,border-color .18s,background .18s}
+.archive-icon:hover{color:var(--text);border-color:var(--accent)}
+.archive-icon.is-favorite{color:#e6c477;border-color:#e6c47766}
+.archive-empty{padding:24px 15px;text-align:center;border:1px dashed #ffffff24;border-radius:9px;color:var(--muted);font-size:11px}
+#exportGameArchive:disabled{opacity:.4;cursor:not-allowed;transform:none}
+@keyframes archive-in{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+@media(max-width:600px){.archive-panel{padding:20px 16px}.archive-head{align-items:flex-start;flex-direction:column}.archive-head .action{width:100%;justify-content:center}.archive-row{gap:8px;padding:10px 8px}.archive-result{min-width:42px}.archive-game-main small{font-size:8px}.archive-icon{padding:7px}}
+@media(prefers-reduced-motion:reduce){.archive-row{animation:none!important;transition:none!important}}
