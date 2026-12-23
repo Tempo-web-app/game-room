@@ -75,3 +75,5 @@ body.anim-slow{--piece-anim:.42s}
 .verify-panel .text-button{display:block;margin:10px auto}
 .auth-footnote{text-align:center;color:var(--muted);font-size:10px;line-height:1.6;margin:18px 10px}
 @media(max-width:600px){.auth-shell{padding:35px 0}.auth-card{padding:23px 19px}.auth-card h1{font-size:44px}}
+
+.recovery-panel input{margin:0}
