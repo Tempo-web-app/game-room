@@ -6,7 +6,7 @@ A browser chess room replacing the previous PartyRush prototype.
 
 - Full legal chess rules through chess.js: check, checkmate, stalemate, castling, en passant, promotion, repetition and draw detection.
 - Click-to-move board with legal destination hints, last-move highlighting and board flip.
-- Search-based chess bot with four selectable strengths.
+- Stockfish 19 Lite WebAssembly engine for bot play and unlimited repeatable, user-triggered position analysis (each search is bounded by depth and a time safety limit).\n- Move coaching compares the position before and after the latest move, classifying likely blunders, inaccuracies and solid moves.\n- Personalization: saved display name, five board themes, three piece styles and adjustable move animations.
 - Board-aware **Think for me** feature: searches legal continuations, then explains the recommended move and lets the player play it.
 - Online private rooms using PeerJS peer-to-peer data connections. The host is White and validates Black's move requests before broadcasting the move history.
 - Move list, simple clocks, undo in bot mode, rematch and responsive layout.
