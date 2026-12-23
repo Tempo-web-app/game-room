@@ -81,7 +81,7 @@ function toast(msg){const el=$("#toast");el.textContent=msg;el.classList.add("sh
 function showView(id){document.querySelectorAll(".view").forEach(v=>v.classList.toggle("active",v.id===id))}
 function setConnection(text,ok=true){$("#connectionStatus").innerHTML="<i></i> "+text;$("#connectionStatus i").style.background=ok?"#a9d7ad":"#e18c81"}
 function safeText(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
-function newGame(){chess.reset();lastXpPly=0;gameRewarded=false;selected=null;legalTargets=[];lastMove=null;clocks={w:600,b:600};hideGameOver();initPersonalization();render();updateStatus();updateHistory();updateClocks();if(mode==="bot"&&humanColor==="b")setTimeout(botMove,450)}
+function newGame(){chess.reset();lastXpPly=0;gameRewarded=false;selected=null;legalTargets=[];lastMove=null;clocks={w:600,b:600};hideGameOver();render();updateStatus();updateHistory();updateClocks();if(mode==="bot"&&humanColor==="b")setTimeout(botMove,450)}
 function startClock(){clearInterval(clockTimer);clockTimer=setInterval(()=>{if(chess.isGameOver()||!$("#game").classList.contains("active"))return;const turn=chess.turn();clocks[turn]=Math.max(0,clocks[turn]-1);updateClocks();if(clocks[turn]===0){clearInterval(clockTimer);showGameOver(turn==="w"?"Black wins on time":"White wins on time","The clock ran out.");}},1000)}
 function updateClocks(){const fmt=n=>Math.floor(n/60)+":"+String(n%60).padStart(2,"0");$("#whiteClock").textContent=fmt(clocks.w);$("#blackClock").textContent=fmt(clocks.b);$("#whiteClock").classList.toggle("active-clock",chess.turn()==="w");$("#blackClock").classList.toggle("active-clock",chess.turn()==="b")}
 function render(){
