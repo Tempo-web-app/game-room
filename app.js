@@ -12,7 +12,7 @@ const $ = (s) => document.querySelector(s);
 const chess = new Chess();
 const PIECES = { w:{k:"♔",q:"♕",r:"♖",b:"♗",n:"♘",p:"♙"}, b:{k:"♚",q:"♛",r:"♜",b:"♝",n:"♞",p:"♟"} };
 const VALUE = {p:100,n:320,b:335,r:500,q:900,k:20000};
-let mode="bot", humanColor="w", selected=null, legalTargets=[], flipped=false, lastMove=null, lastAnimatedMove=null, gameRewarded=false;
+let mode="bot", humanColor="w", selected=null, legalTargets=[], flipped=false, lastMove=null, lastAnimatedMove=null, gameRewarded=false, gameSaved=false;
 let peer=null, conn=null, room="", isHost=false, onlineReady=false, botBusy=false, hintBusy=false;
 let clocks={w:600,b:600}, clockTimer=null, soundOn=false, lastTip=null;
 let stockfishWorker=null, engineReady=null, engineBusy=false;
@@ -140,6 +140,7 @@ async function loadAccountProfile(session){
   return false;
  }
  currentProfile=data;
+ renderGameArchive();
  eloProfile={rating:data.rating,highest:data.rating,games:(data.wins||0)+(data.draws||0)+(data.losses||0),wins:data.wins||0,draws:data.draws||0,losses:data.losses||0};
  $("#playerName").value=data.display_name||"";try{localStorage.setItem("chessroom-name",data.display_name||"")}catch{}
  $("#signOutBtn").classList.remove("hidden");
@@ -224,8 +225,58 @@ function showView(id){
 }
 function setConnection(text,ok=true){$("#connectionStatus").innerHTML="<i></i> "+text;$("#connectionStatus i").style.background=ok?"#a9d7ad":"#e18c81"}
 function safeText(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
-function newGame(){chess.reset();gameRewarded=false;selected=null;legalTargets=[];lastMove=null;clocks={w:600,b:600};hideGameOver();render();updateStatus();updateHistory();updateClocks();if(mode==="bot"&&humanColor==="b")setTimeout(botMove,450)}
-function startClock(){clearInterval(clockTimer);clockTimer=setInterval(()=>{if(chess.isGameOver()||!$("#game").classList.contains("active"))return;const turn=chess.turn();clocks[turn]=Math.max(0,clocks[turn]-1);updateClocks();if(clocks[turn]===0){clearInterval(clockTimer);const winner=turn==="w"?"b":"w";completeRankedBotGame(winner===humanColor?1:0,winner===humanColor?"Win on time":"Loss on time");showGameOver(winner==="w"?"White wins on time":"Black wins on time","The clock ran out.");}},1000)}
+
+function gameArchiveKey(){return "chessroom-games-"+(userSession?.user?.id||"guest")}
+function readGameArchive(){
+ try{const value=JSON.parse(localStorage.getItem(gameArchiveKey())||"[]");return Array.isArray(value)?value:[]}catch{return []}
+}
+function renderGameArchive(){
+ const list=$("#recentGames");if(!list)return;
+ const games=readGameArchive(),wins=games.filter(g=>g.result==="win").length,draws=games.filter(g=>g.result==="draw").length,losses=games.filter(g=>g.result==="loss").length;
+ $("#archiveSummary").textContent=games.length+" games · "+wins+" wins · "+draws+" draws · "+losses+" losses";
+ $("#exportGameArchive").disabled=!games.length;
+ if(!games.length){list.innerHTML='<div class="archive-empty">Your completed games will appear here.</div>';return}
+ list.innerHTML=games.slice(0,6).map(g=>{
+  const result=String(g.result||"draw"),label=result==="win"?"WIN":result==="loss"?"LOSS":"DRAW";
+  const date=new Date(g.date).toLocaleDateString(undefined,{month:"short",day:"numeric",year:"numeric"});
+  return '<article class="archive-row"><div class="archive-result '+result+'">'+label+'</div><div class="archive-game-main"><b>'+safeText(g.opponent||"Opponent")+'</b><small>'+safeText(date)+' · '+safeText(g.mode==="bot"?"BOT":"ONLINE")+' · '+Number(g.moves||0)+' plies</small></div><div class="archive-actions"><button class="archive-icon" type="button" data-copy-game="'+safeText(g.id)+'" aria-label="Copy PGN">PGN</button><button class="archive-icon favorite '+(g.favorite?"is-favorite":"")+'" type="button" data-favorite-game="'+safeText(g.id)+'" aria-label="Toggle favorite">'+(g.favorite?"★":"☆")+'</button></div></article>';
+ }).join("");
+}
+function saveCompletedGame(reason="finished"){
+ if(gameSaved||!userSession?.user)return;
+ gameSaved=true;
+ let result="draw";
+ if(chess.isCheckmate()||reason==="timeout"){
+  const winner=chess.turn()==="w"?"b":"w";
+  result=winner===humanColor?"win":"loss";
+ }
+ const game={id:Date.now()+"-"+Math.random().toString(36).slice(2,7),date:new Date().toISOString(),mode,opponent:mode==="bot"?"Chess Bot · Level "+($("#difficulty")?.value||3):"Online opponent",result,reason,moves:chess.history().length,pgn:chess.pgn(),favorite:false};
+ const games=readGameArchive();games.unshift(game);
+ try{localStorage.setItem(gameArchiveKey(),JSON.stringify(games.slice(0,100)))}catch{toast("Could not save this game on the device.");return}
+ renderGameArchive();
+}
+function handleGameArchiveClick(event){
+ const favorite=event.target.closest("[data-favorite-game]");
+ if(favorite){
+  const id=favorite.dataset.favoriteGame,games=readGameArchive(),game=games.find(g=>g.id===id);
+  if(game)game.favorite=!game.favorite;
+  localStorage.setItem(gameArchiveKey(),JSON.stringify(games));renderGameArchive();return;
+ }
+ const copy=event.target.closest("[data-copy-game]");
+ if(copy){
+  const game=readGameArchive().find(g=>g.id===copy.dataset.copyGame);
+  if(!game)return;
+  navigator.clipboard?.writeText(game.pgn||"").then(()=>toast("PGN copied.")).catch(()=>toast("Clipboard unavailable in this browser."));
+ }
+}
+async function exportGameArchive(){
+ const games=readGameArchive();
+ if(!games.length)return toast("There are no completed games to export.");
+ const pgn=games.map(g=>g.pgn).filter(Boolean).join("\n\n");
+ try{await navigator.clipboard.writeText(pgn);toast("All game PGNs copied.")}catch{toast("Clipboard unavailable in this browser.")}
+}
+function newGame(){chess.reset();gameRewarded=false;gameSaved=false;selected=null;legalTargets=[];lastMove=null;clocks={w:600,b:600};hideGameOver();render();updateStatus();updateHistory();updateClocks();if(mode==="bot"&&humanColor==="b")setTimeout(botMove,450)}
+function startClock(){clearInterval(clockTimer);clockTimer=setInterval(()=>{if(chess.isGameOver()||!$("#game").classList.contains("active"))return;const turn=chess.turn();clocks[turn]=Math.max(0,clocks[turn]-1);updateClocks();if(clocks[turn]===0){clearInterval(clockTimer);const winner=turn==="w"?"b":"w";completeRankedBotGame(winner===humanColor?1:0,winner===humanColor?"Win on time":"Loss on time");saveCompletedGame("timeout");showGameOver(winner==="w"?"White wins on time":"Black wins on time","The clock ran out.");}},1000)}
 function updateClocks(){const fmt=n=>Math.floor(n/60)+":"+String(n%60).padStart(2,"0");$("#whiteClock").textContent=fmt(clocks.w);$("#blackClock").textContent=fmt(clocks.b);$("#whiteClock").classList.toggle("active-clock",chess.turn()==="w");$("#blackClock").classList.toggle("active-clock",chess.turn()==="b")}
 function render(){
  const board=$("#board");
@@ -254,7 +305,7 @@ function squareClick(sq){if(chess.isGameOver()||botBusy||hintBusy)return;if(mode
 function makeMove(from,to,promotion="q"){if(mode==="online"&&!isHost){if(!conn||!conn.open){toast("Opponent connection lost.");return}conn.send({type:"move",from,to,promotion});selected=null;legalTargets=[];return}try{const move=chess.move({from,to,promotion});if(!move)return;lastMove={from,to};selected=null;legalTargets=[];render();updateStatus();updateHistory();updateClocks();if(mode==="online")sendSync();if(chess.isGameOver()){finishPosition();return}if(mode==="bot"&&chess.turn()!==humanColor){botBusy=true;setTimeout(botMove,220)}}catch(e){toast("That move is not legal.");}}
 function updateStatus(){const turn=chess.turn()==="w"?"White":"Black";let text=turn+" to move.";if(chess.isCheck())text+=" Check.";if(chess.isCheckmate())text="Checkmate.";else if(chess.isStalemate())text="Draw by stalemate.";else if(chess.isThreefoldRepetition())text="Draw by threefold repetition.";else if(chess.isInsufficientMaterial())text="Draw: insufficient material.";else if(chess.isDraw())text="Draw.";$("#statusMessage").textContent=text;$("#turnPill").textContent=chess.isGameOver()?"FINISHED":(chess.turn()===humanColor?"YOUR TURN":mode==="bot"?"BOT THINKING":"OPPONENT'S TURN");$("#meDetail").textContent=(humanColor==="w"?"White":"Black")+" · "+(chess.turn()===humanColor?"Your turn":"Waiting");}
 function updateHistory(){const hist=chess.history();$("#moveCount").textContent=hist.length+" PLY";if(!hist.length){$("#moveList").innerHTML='<span class="muted">Moves will appear here.</span>';return}let html="";for(let i=0;i<hist.length;i+=2){html+='<div class="move-pair"><span class="move-no">'+(Math.floor(i/2)+1)+'.</span><span>'+safeText(hist[i]||"")+'</span><span>'+safeText(hist[i+1]||"")+'</span></div>'}$("#moveList").innerHTML=html;$("#moveList").scrollTop=$("#moveList").scrollHeight}
-function finishPosition(){clearInterval(clockTimer);if(chess.isCheckmate()){const winner=chess.turn()==="w"?"b":"w";completeRankedBotGame(winner===humanColor?1:0,winner===humanColor?"Victory":"Defeat")}else completeRankedBotGame(0.5,"Draw");if(chess.isCheckmate())showGameOver((chess.turn()==="w"?"Black":"White")+" wins by checkmate","The king has no legal escape.");else if(chess.isStalemate())showGameOver("Draw by stalemate","The player to move has no legal move, but is not in check.");else showGameOver("Draw",chess.isThreefoldRepetition()?"Threefold repetition.":chess.isInsufficientMaterial()?"Insufficient material.":"Draw agreed or 50-move rule.");}
+function finishPosition(){clearInterval(clockTimer);saveCompletedGame("finished");if(chess.isCheckmate()){const winner=chess.turn()==="w"?"b":"w";completeRankedBotGame(winner===humanColor?1:0,winner===humanColor?"Victory":"Defeat")}else completeRankedBotGame(0.5,"Draw");if(chess.isCheckmate())showGameOver((chess.turn()==="w"?"Black":"White")+" wins by checkmate","The king has no legal escape.");else if(chess.isStalemate())showGameOver("Draw by stalemate","The player to move has no legal move, but is not in check.");else showGameOver("Draw",chess.isThreefoldRepetition()?"Threefold repetition.":chess.isInsufficientMaterial()?"Insufficient material.":"Draw agreed or 50-move rule.");}
 function showGameOver(title,desc){$("#overTitle").textContent=title;$("#overText").textContent=desc;$("#gameOver").classList.remove("hidden")}
 function hideGameOver(){$("#gameOver").classList.add("hidden")}
 function startBot(){if(!requireAuth())return;cleanupOnline();mode="bot";humanColor="w";$("#gameMode").textContent="SINGLE PLAYER";$("#gameHeading").textContent="You vs Chess Bot";$("#opName").textContent="Chess Bot";$("#opDetail").textContent="Black · Search engine";$("#meName").textContent="You";$("#botSettings").classList.remove("hidden");$("#undoBtn").disabled=false;showView("game");newGame();startClock()}
@@ -368,7 +419,9 @@ async function coachLastMove(){
  finally{$("#coachBtn").disabled=false}
 }
 
-function undo(){if(mode!=="bot"||botBusy||chess.history().length===0)return;chess.undo();if(chess.turn()!==humanColor&&chess.history().length)chess.undo();lastMove=null;selected=null;legalTargets=[];render();updateHistory();updateStatus();updateClocks();hideGameOver()}
+function undo(){if(mode!=="bot"||botBusy||chess.history().length===0)return;chess.undo();gameSaved=false;if(chess.turn()!==humanColor&&chess.history().length)chess.undo();lastMove=null;selected=null;legalTargets=[];render();updateHistory();updateStatus();updateClocks();hideGameOver()}
+$("#recentGames").addEventListener("click",handleGameArchiveClick);
+$("#exportGameArchive").onclick=exportGameArchive;
 $("#authForm").addEventListener("submit",submitAuth);
 $("#verifyForm").addEventListener("submit",verifySignup);
 $("#recoveryForm").addEventListener("submit",submitNewPassword);
@@ -379,4 +432,4 @@ $("#forgotPassword").onclick=resetPassword;
 $("#signOutBtn").onclick=signOut;
 $("#initialElo").oninput=()=>$("#initialEloValue").textContent=$("#initialElo").value;
 $("#playBot").onclick=()=>{if(requireAuth())startBot()};$("#openOnline").onclick=()=>{if(requireAuth())openOnline()};$("#createOnline").onclick=createOnline;$("#joinOnline").onclick=joinOnline;$("#thinkBtn").onclick=think;$("#undoBtn").onclick=undo;$("#newGameBtn").onclick=()=>{if(mode==="online"){if(isHost){newGame();sendSync()}else toast("Only the host can restart the online match.")}else newGame()};$("#flipBoard").onclick=()=>{flipped=!flipped;render()};$("#rematch").onclick=()=>{if(mode==="online"&&!isHost){toast("Ask the host to start a rematch.");return}newGame();if(mode==="online")sendSync();startClock()};$("#closeOver").onclick=hideGameOver;$("#difficulty").onchange=()=>toast("Bot strength updated.");$("#analyzeBtn").onclick=analyzePosition;$("#coachBtn").onclick=coachLastMove;$("#soundToggle").onclick=()=>{soundOn=!soundOn;$("#soundToggle").textContent="SOUND "+(soundOn?"ON":"OFF")};document.querySelectorAll("[data-home]").forEach(b=>b.onclick=()=>{cleanupOnline();showView("home");setConnection("READY")});
-initPersonalization();renderElo();render();updateStatus();updateHistory();bootAuth();
+initPersonalization();renderElo();renderGameArchive();render();updateStatus();updateHistory();bootAuth();
