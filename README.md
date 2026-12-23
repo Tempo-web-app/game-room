@@ -59,3 +59,7 @@ For reliable delivery to real users, configure a custom SMTP provider in Supabas
 - Project ref: `dzceiyfdgovaszucqzlj`
 - Frontend uses the publishable key only. Never put a Supabase secret or service-role key in browser code.
 - Chess-specific account data lives in `chess_profiles`; the existing general-purpose `profiles` table is not modified.
+
+## Recent game archive
+
+Completed bot and private-room games are saved locally per signed-in account on the current device. The dashboard shows the latest six results, win/draw/loss totals, favorites, and PGN copy/export. This archive is device-local; it is not yet synchronized between devices or stored as a server-side account history. Bot and peer-to-peer results remain unrated until a server-validated rating service is implemented.
