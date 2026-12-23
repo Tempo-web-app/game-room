@@ -46,7 +46,7 @@ Stockfish.js is maintained by Nathan Rugg and is distributed under the GNU Gener
 
 Chess Room uses Supabase Auth for email/password accounts. A player must have a confirmed email and a matching row in `public.chess_profiles` before the lobby or either game mode can open.
 
-The database trigger creates the chess profile when an auth user is created. Starting Elo is selected at signup (400–2000, in 100-point steps) and stored in `initial_elo`; authenticated clients have SELECT permission and can only UPDATE `display_name`. The initial rating, current rating, peak rating and record cannot be edited from the browser. The app does not award rating changes for browser-only bot or peer-to-peer matches because those results are not server-verifiable.
+The database trigger creates the chess profile when an auth user is created. Starting Elo is selected at signup (400–2000, in 100-point steps) and stored in `initial_elo`; authenticated clients have SELECT permission and can only UPDATE `display_name`. The display name editor saves to the account profile. The initial rating, current rating, peak rating and record cannot be edited from the browser. The app does not award rating changes for browser-only bot or peer-to-peer matches because those results are not server-verifiable.
 
 ### Email OTP template
 
