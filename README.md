@@ -33,3 +33,10 @@ The bot uses legal move generation and alpha-beta minimax search with a material
 - `index.html` — app shell
 - `styles.css` — responsive chess interface
 - `app.js` — board, rules integration, search bot, hints and online rooms
+
+
+## Stockfish engine
+
+Chess Room loads the Stockfish.js 19 Lite single-threaded WebAssembly build in a browser Web Worker from jsDelivr. It powers bot moves and board-aware hints in both single-player and online matches. The single-threaded build avoids cross-origin isolation headers and is a lighter download than the full engine. The existing local search remains as a fallback if the engine cannot load.
+
+Stockfish.js is maintained by Nathan Rugg and is distributed under the GNU General Public License v3.0. See the [Stockfish.js project](https://github.com/nmrugg/stockfish.js) and [license](https://www.gnu.org/licenses/gpl-3.0.html). The engine is fetched from the npm package at runtime; it is not bundled into this repository.
