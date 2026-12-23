@@ -9,7 +9,7 @@
   <article class="mode-card featured"><div class="mode-icon">♟</div><div class="kicker">SINGLE PLAYER</div><h2>Play the bot</h2><p>Take on Stockfish 19, a world-class chess engine running in your browser. Pick your difficulty and play at your pace.</p><button class="action primary" id="playBot">PLAY VS BOT <span>→</span></button></article>
   <article class="mode-card"><div class="mode-icon">♙</div><div class="kicker">TWO PLAYERS · ONLINE</div><h2>Play a friend</h2><p>Create a private room or join another player's room using their code.</p><button class="action" id="openOnline">ONLINE MATCH <span>→</span></button></article>
  </div>
- <div class="feature-row"><div><b>01</b><span>FULL CHESS RULES</span><small>Castling, en passant, promotion, checkmate and draws.</small></div><div><b>02</b><span>BOARD-AWARE TIPS</span><small>Searches legal continuations before suggesting a move.</small></div><div><b>03</b><span>LIVE ONLINE PLAY</span><small>Private room codes and synchronized moves.</small></div></div>
+ <div class="feature-row"><div><b>01</b><span>UNLIMITED ANALYSIS</span><small>Analyze positions whenever you want with Stockfish.</small></div><div><b>02</b><span>PERSONAL COACH</span><small>Understand mistakes, tactics and stronger plans.</small></div><div><b>03</b><span>YOUR CHESS SPACE</span><small>Customize the board, pieces and move animations.</small></div></div>
 </section>
 <section id="online" class="view">
  <button class="back" data-home>← HOME</button><div class="kicker">ONLINE MATCH</div><h1>Find your <em>opponent.</em></h1><p class="muted">Create a room and share its code, or enter a friend's code to join.</p>
@@ -30,6 +30,25 @@
    <div class="panel-section tip-panel"><div class="section-head"><span>COACH'S CORNER</span><span class="spark">✦</span></div><div id="tipContent"><div class="empty-tip"><span>♘</span><b>Need a clue?</b><p>Press “Think for me”. I'll examine legal moves, threats, captures and king safety before suggesting one.</p></div></div></div>
    <div class="panel-section"><div class="section-head"><span>MOVE HISTORY</span><span id="moveCount">0 MOVES</span></div><div class="move-list" id="moveList"><span class="muted">Moves will appear here.</span></div></div>
    <div class="panel-section settings-panel" id="botSettings"><div class="section-head"><span>BOT STRENGTH</span></div><select id="difficulty"><option value="1">Level 1 · Beginner</option><option value="2">Level 2 · Casual</option><option value="3" selected>Level 3 · Club player</option><option value="4">Level 4 · Advanced</option></select></div>
+   <div class="panel-section analysis-panel">
+    <div class="section-head"><span>ENGINE ANALYSIS</span><span class="spark">∞</span></div>
+    <label class="control-label" for="analysisDepth">Search depth <output id="depthValue">14</output></label>
+    <input id="analysisDepth" type="range" min="8" max="20" value="14" step="1">
+    <button class="action primary full-action" id="analyzeBtn">ANALYZE POSITION</button>
+    <div id="analysisResult" class="analysis-result"><span class="muted">Run analysis as often as you like. No analysis credits.</span></div>
+    <button class="action full-action" id="coachBtn">✦ COACH MY LAST MOVE</button>
+    <div id="coachResult" class="coach-result"><span class="muted">Your coach will explain missed opportunities and stronger alternatives.</span></div>
+   </div>
+   <div class="panel-section settings-panel personalization-panel">
+    <div class="section-head"><span>YOUR BOARD</span><span class="spark">✦</span></div>
+    <label class="control-label" for="boardTheme">Board theme</label>
+    <select id="boardTheme"><option value="classic">Classic</option><option value="forest">Forest</option><option value="ocean">Ocean</option><option value="violet">Violet</option><option value="mono">Monochrome</option></select>
+    <label class="control-label" for="pieceStyle">Piece style</label>
+    <select id="pieceStyle"><option value="standard">Standard</option><option value="outlined">Outlined</option><option value="flat">Flat</option></select>
+    <label class="control-label" for="animationSpeed">Move animation</label>
+    <select id="animationSpeed"><option value="fast">Fast</option><option value="normal" selected>Normal</option><option value="slow">Slow</option><option value="off">Off</option></select>
+    <p class="preference-note">Your choices are saved on this device.</p>
+   </div>
   </aside>
  </div>
  <div id="gameOver" class="game-over hidden"><div class="over-card"><div class="kicker">GAME OVER</div><h2 id="overTitle">Checkmate</h2><p id="overText"></p><button class="action primary" id="rematch">PLAY AGAIN</button><button class="action" id="closeOver">CLOSE</button></div></div>
