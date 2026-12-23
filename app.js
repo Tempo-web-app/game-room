@@ -95,7 +95,7 @@ function authMessage(message,isError=false){
  el.textContent=message; el.classList.toggle("error",isError); el.classList.toggle("success",!isError&&!!message);
 }
 function setAuthMode(next){
- authMode=next; $("#authForm").classList.remove("hidden"); $("#verifyPanel").classList.add("hidden"); $("#recoveryPanel").classList.add("hidden");
+ authMode=next; $("#authForm").classList.remove("hidden"); $("#verifyPanel").classList.add("hidden"); $("#recoveryPanel").classList.add("hidden"); $("#recoveryPanel").classList.add("hidden");
  const signup=next==="signup";
  $("#authEyebrow").textContent=signup?"CREATE YOUR ACCOUNT":"WELCOME BACK";
  $("#authTitle").innerHTML=signup?'Your game.<br><em>Your rating.</em>':'Welcome<br><em>back.</em>';
@@ -181,6 +181,20 @@ async function resetPassword(){
  const {error}=await supabase.auth.resetPasswordForEmail(email,{redirectTo:location.origin+location.pathname});
  authMessage(error?error.message:"If an account exists for that address, a reset email has been sent.",!!error);
 }
+async function submitNewPassword(event){
+ event.preventDefault();const password=$("#newPassword").value;
+ if(password.length<8){authMessage("Use at least 8 characters.",true);return}
+ const {error}=await supabase.auth.updateUser({password});
+ if(error){authMessage(error.message,true);return}
+ authMessage("Password updated. Sign in with your new password.");
+ $("#recoveryPanel").classList.add("hidden");setAuthMode("signin");
+}
+supabase.auth.onAuthStateChange((event,session)=>{
+ if(event==="PASSWORD_RECOVERY"){
+  userSession=session;showView("auth");$("#authForm").classList.add("hidden");$("#verifyPanel").classList.add("hidden");$("#recoveryPanel").classList.remove("hidden");$("#authTitle").innerHTML='Reset your<br><em>password.</em>';$("#authDescription").textContent="Choose a new password to finish recovery.";
+ }
+});
+
 async function signOut(){
  await supabase.auth.signOut();cleanupOnline();userSession=null;currentProfile=null;eloProfile={rating:1200,highest:1200,games:0,wins:0,losses:0,draws:0};
  $("#signOutBtn").classList.add("hidden");setAuthMode("signin");showView("auth");setConnection("SIGNED OUT",false);
@@ -280,7 +294,7 @@ function initPersonalization(){
  const get=(k,d)=>{try{return localStorage.getItem("chessroom-"+k)||d}catch{return d}};
  const set=(k,v)=>{try{localStorage.setItem("chessroom-"+k,v)}catch{}};
  const theme=$("#boardTheme"),pieces=$("#pieceStyle"),speed=$("#animationSpeed");
- theme.value=get("theme","classic");pieces.value=get("pieces","standard");speed.value=get("animation","normal");const savedName=get("name","");$("#playerName").value=savedName;$("#playerName").oninput=()=>{set("name",$("#playerName").value);renderElo()};renderElo();
+ theme.value=get("theme","classic");pieces.value=get("pieces","standard");speed.value=get("animation","normal");const savedName=get("name","");$("#playerName").value=savedName;$("#playerName").oninput=()=>{set("name",$("#playerName").value);renderElo()};$("#playerName").onchange=async()=>{if(!userSession?.user||!currentProfile)return;const name=$("#playerName").value.trim();if(!name||name.length>18){toast("Display name must be 1–18 characters.");$("#playerName").value=currentProfile.display_name;return}const {error}=await supabase.from("chess_profiles").update({display_name:name}).eq("user_id",userSession.user.id);if(error){toast("Could not save display name: "+error.message);$("#playerName").value=currentProfile.display_name;return}currentProfile.display_name=name;set("name",name);renderElo();toast("Display name saved.")};renderElo();
  document.documentElement.dataset.boardTheme=theme.value;
  document.documentElement.dataset.pieceStyle=pieces.value;
  document.body.dataset.animation=speed.value;
