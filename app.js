@@ -1,4 +1,12 @@
 import { Chess } from "https://cdn.jsdelivr.net/npm/chess.js@1.4.0/dist/esm/chess.js";
+import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
+
+const SUPABASE_URL = "https://dzceiyfdgovaszucqzlj.supabase.co";
+const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_Jr-EKiXJgSRCpDZEL7RkCA_huF2Grpw";
+const supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
+  auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
+});
+let userSession = null, currentProfile = null, pendingSignupEmail = "", authMode = "signin";
 
 const $ = (s) => document.querySelector(s);
 const chess = new Chess();
@@ -52,19 +60,16 @@ function uciToMove(g,uci){
 }
 
 
-const ELO_KEY="chessroom-elo-profile";
-const BOT_RATINGS={1:700,2:950,3:1250,4:1550};
-function loadElo(){try{const p=JSON.parse(localStorage.getItem(ELO_KEY));return {rating:Number.isFinite(p?.rating)?p.rating:1200,highest:Number.isFinite(p?.highest)?p.highest:1200,games:p?.games||0,wins:p?.wins||0,losses:p?.losses||0,draws:p?.draws||0}}catch{return {rating:1200,highest:1200,games:0,wins:0,losses:0,draws:0}}}
-let eloProfile=loadElo();
+let eloProfile={rating:1200,highest:1200,games:0,wins:0,losses:0,draws:0};
 function renderElo(){
- const name=(($("#playerName")?.value||"").trim()||"Player");
+ const name=(($("#playerName")?.value||"").trim()||currentProfile?.display_name||"Player");
  ["#eloName","#homeEloName"].forEach(sel=>{const el=$(sel);if(el)el.textContent=name});
  ["#eloRating","#homeEloRating"].forEach(sel=>{const el=$(sel);if(el)el.textContent=eloProfile.rating});
  ["#eloPeak","#homeEloPeak"].forEach(sel=>{const el=$(sel);if(el)el.textContent="Peak "+eloProfile.highest});
  const record=eloProfile.wins+"W · "+eloProfile.draws+"D · "+eloProfile.losses+"L";
  ["#eloRecord","#homeEloRecord"].forEach(sel=>{const el=$(sel);if(el)el.textContent=record});
 }
-function saveElo(){try{localStorage.setItem(ELO_KEY,JSON.stringify(eloProfile))}catch{}renderElo()}
+function saveElo(){renderElo()}
 function updateElo(score,opponentRating,reason){
  const expected=1/(1+Math.pow(10,(opponentRating-eloProfile.rating)/400));
  const change=Math.round(32*(score-expected));
@@ -84,8 +89,107 @@ function completeRankedBotGame(score,reason){
  const level=Number($("#difficulty")?.value||3),opponentRating=BOT_RATINGS[level]||1250;
  updateElo(score,opponentRating,reason);
 }
-function toast(msg){const el=$("#toast");el.textContent=msg;el.classList.add("show");setTimeout(()=>el.classList.remove("show"),2200)}
-function showView(id){document.querySelectorAll(".view").forEach(v=>v.classList.toggle("active",v.id===id))}
+
+function authMessage(message,isError=false){
+ const el=$("#authMessage"); if(!el)return;
+ el.textContent=message; el.classList.toggle("error",isError); el.classList.toggle("success",!isError&&!!message);
+}
+function setAuthMode(next){
+ authMode=next; $("#authForm").classList.remove("hidden"); $("#verifyPanel").classList.add("hidden");
+ const signup=next==="signup";
+ $("#authEyebrow").textContent=signup?"CREATE YOUR ACCOUNT":"WELCOME BACK";
+ $("#authTitle").innerHTML=signup?'Your game.<br><em>Your rating.</em>':'Welcome<br><em>back.</em>';
+ $("#authDescription").textContent=signup?"Create an account to enter Chess Room. Verify your email before playing.":"Sign in to continue to your chess room.";
+ $("#displayNameLabel").classList.toggle("hidden",!signup); $("#authDisplayName").classList.toggle("hidden",!signup); $("#authDisplayName").required=signup;
+ $("#initialRatingBox").classList.toggle("hidden",!signup);
+ $("#authPassword").autocomplete=signup?"new-password":"current-password";
+ $("#authSubmit").innerHTML=signup?"CREATE ACCOUNT <span>→</span>":"SIGN IN <span>→</span>";
+ $("#authSwitchText").textContent=signup?"Already have an account?":"New to Chess Room?";
+ $("#authSwitch").textContent=signup?"Sign in":"Create an account";
+ $("#forgotPassword").classList.toggle("hidden",signup); authMessage("");
+}
+function requireAuth(){
+ if(!userSession?.user?.email_confirmed_at||!currentProfile){showView("auth");return false}
+ return true;
+}
+async function loadAccountProfile(session){
+ userSession=session;
+ const user=session?.user;
+ if(!user?.email_confirmed_at){currentProfile=null;showView("auth");$("#signOutBtn").classList.add("hidden");return false}
+ const {data,error}=await supabase.from("profiles").select("user_id,display_name,initial_elo,rating,wins,draws,losses").eq("user_id",user.id).single();
+ if(error||!data){
+  currentProfile=null;showView("auth");
+  authMessage("Your account is verified, but its player profile is not ready yet. Please try again later.",true);
+  return false;
+ }
+ currentProfile=data;
+ eloProfile={rating:data.rating,highest:data.rating,games:(data.wins||0)+(data.draws||0)+(data.losses||0),wins:data.wins||0,draws:data.draws||0,losses:data.losses||0};
+ $("#playerName").value=data.display_name||"";
+ $("#signOutBtn").classList.remove("hidden");
+ renderElo();showView("home");setConnection("SIGNED IN");
+ return true;
+}
+async function bootAuth(){
+ setAuthMode("signin");
+ const {data,error}=await supabase.auth.getSession();
+ if(error){authMessage(error.message,true);return}
+ if(data.session){await loadAccountProfile(data.session)}
+ else{userSession=null;currentProfile=null;showView("auth");setConnection("SIGN IN REQUIRED",false)}
+}
+async function submitAuth(event){
+ event.preventDefault();if(authBusy)return;
+ authBusy=true;$("#authSubmit").disabled=true;authMessage("");
+ const email=$("#authEmail").value.trim().toLowerCase(),password=$("#authPassword").value;
+ try{
+  if(authMode==="signup"){
+   const displayName=$("#authDisplayName").value.trim();
+   if(!displayName){authMessage("Choose a display name.",true);return}
+   const initialElo=Number($("#initialElo").value);
+   const {data,error}=await supabase.auth.signUp({email,password,options:{data:{display_name:displayName,initial_elo:initialElo}}});
+   if(error)throw error;
+   if(data.session&&data.user?.email_confirmed_at){await loadAccountProfile(data.session);return}
+   pendingSignupEmail=email;$("#verifyEmail").textContent=email;$("#authForm").classList.add("hidden");$("#verifyPanel").classList.remove("hidden");$("#authEyebrow").textContent="ONE LAST STEP";$("#authTitle").innerHTML='Verify your<br><em>email.</em>';$("#authDescription").textContent="Your account is reserved. Confirm your email to unlock the chess room.";authMessage("A verification email has been requested. Check your inbox and spam folder.");
+  }else{
+   const {data,error}=await supabase.auth.signInWithPassword({email,password});
+   if(error)throw error;
+   if(!data.session?.user?.email_confirmed_at){pendingSignupEmail=email;$("#verifyEmail").textContent=email;$("#authForm").classList.add("hidden");$("#verifyPanel").classList.remove("hidden");authMessage("Verify your email before signing in.",true);return}
+   const ok=await loadAccountProfile(data.session);if(ok)toast("Welcome back.");
+  }
+ }catch(error){authMessage(error.message||"Authentication failed. Please try again.",true)}
+ finally{authBusy=false;$("#authSubmit").disabled=false}
+}
+async function verifySignup(event){
+ event.preventDefault();if(authBusy)return;
+ const token=$("#verifyCode").value.trim();if(!/^\d{6}$/.test(token)){authMessage("Enter the six-digit code from your email.",true);return}
+ authBusy=true;const button=$("#verifyForm button");button.disabled=true;authMessage("");
+ try{
+  const {data,error}=await supabase.auth.verifyOtp({email:pendingSignupEmail,token,type:"signup"});
+  if(error)throw error;
+  if(!data.session)throw new Error("Email verification succeeded but no session was created. Sign in to continue.");
+  const ok=await loadAccountProfile(data.session);if(ok)toast("Email verified. Welcome to Chess Room.");
+ }catch(error){authMessage(error.message||"That code could not be verified.",true)}
+ finally{authBusy=false;button.disabled=false}
+}
+async function resendVerification(){
+ if(!pendingSignupEmail)return;
+ const {error}=await supabase.auth.resend({type:"signup",email:pendingSignupEmail});
+ authMessage(error?error.message:"A new verification email has been requested.",!!error);
+}
+async function resetPassword(){
+ const email=$("#authEmail").value.trim().toLowerCase();
+ if(!email){authMessage("Enter your email address first.",true);return}
+ const {error}=await supabase.auth.resetPasswordForEmail(email,{redirectTo:location.origin+location.pathname});
+ authMessage(error?error.message:"If an account exists for that address, a reset email has been sent.",!!error);
+}
+async function signOut(){
+ await supabase.auth.signOut();cleanupOnline();userSession=null;currentProfile=null;eloProfile={rating:1200,highest:1200,games:0,wins:0,losses:0,draws:0};
+ $("#signOutBtn").classList.add("hidden");setAuthMode("signin");showView("auth");setConnection("SIGNED OUT",false);
+}
+\nfunction toast(msg){const el=$("#toast");el.textContent=msg;el.classList.add("show");setTimeout(()=>el.classList.remove("show"),2200)}
+function showView(id){
+ if(id!=="auth"&&!requireAuth())return;
+ document.querySelectorAll(".view").forEach(v=>v.classList.toggle("active",v.id===id));
+}
 function setConnection(text,ok=true){$("#connectionStatus").innerHTML="<i></i> "+text;$("#connectionStatus i").style.background=ok?"#a9d7ad":"#e18c81"}
 function safeText(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 function newGame(){chess.reset();gameRewarded=false;selected=null;legalTargets=[];lastMove=null;clocks={w:600,b:600};hideGameOver();render();updateStatus();updateHistory();updateClocks();if(mode==="bot"&&humanColor==="b")setTimeout(botMove,450)}
@@ -121,12 +225,12 @@ function updateHistory(){const hist=chess.history();$("#moveCount").textContent=
 function finishPosition(){clearInterval(clockTimer);if(chess.isCheckmate()){const winner=chess.turn()==="w"?"b":"w";completeRankedBotGame(winner===humanColor?1:0,winner===humanColor?"Victory":"Defeat")}else completeRankedBotGame(0.5,"Draw");if(chess.isCheckmate())showGameOver((chess.turn()==="w"?"Black":"White")+" wins by checkmate","The king has no legal escape.");else if(chess.isStalemate())showGameOver("Draw by stalemate","The player to move has no legal move, but is not in check.");else showGameOver("Draw",chess.isThreefoldRepetition()?"Threefold repetition.":chess.isInsufficientMaterial()?"Insufficient material.":"Draw agreed or 50-move rule.");}
 function showGameOver(title,desc){$("#overTitle").textContent=title;$("#overText").textContent=desc;$("#gameOver").classList.remove("hidden")}
 function hideGameOver(){$("#gameOver").classList.add("hidden")}
-function startBot(){cleanupOnline();mode="bot";humanColor="w";$("#gameMode").textContent="SINGLE PLAYER";$("#gameHeading").textContent="You vs Chess Bot";$("#opName").textContent="Chess Bot";$("#opDetail").textContent="Black · Search engine";$("#meName").textContent="You";$("#botSettings").classList.remove("hidden");$("#undoBtn").disabled=false;showView("game");newGame();startClock()}
-function openOnline(){cleanupOnline();mode="online";$("#botSettings").classList.add("hidden");$("#gameMode").textContent="ONLINE MATCH";$("#gameHeading").textContent="Private chess room";showView("online")}
+function startBot(){if(!requireAuth())return;cleanupOnline();mode="bot";humanColor="w";$("#gameMode").textContent="SINGLE PLAYER";$("#gameHeading").textContent="You vs Chess Bot";$("#opName").textContent="Chess Bot";$("#opDetail").textContent="Black · Search engine";$("#meName").textContent="You";$("#botSettings").classList.remove("hidden");$("#undoBtn").disabled=false;showView("game");newGame();startClock()}
+function openOnline(){if(!requireAuth())return;cleanupOnline();mode="online";$("#botSettings").classList.add("hidden");$("#gameMode").textContent="ONLINE MATCH";$("#gameHeading").textContent="Private chess room";showView("online")}
 function showOnlineGame(color){humanColor=color;$("#gameMode").textContent="ONLINE MATCH · "+(isHost?"HOST":"GUEST");$("#gameHeading").textContent="Room "+room.toUpperCase();$("#opName").textContent=isHost?"Opponent":"Room host";$("#opDetail").textContent=(color==="w"?"Black":"White")+" · Online";$("#meName").textContent="You";$("#meDetail").textContent=(color==="w"?"White":"Black")+" · Online";$("#meAvatar").textContent=color==="w"?"♔":"♚";$("#opAvatar").textContent=color==="w"?"♚":"♔";$("#undoBtn").disabled=true;$("#botSettings").classList.add("hidden");showView("game");newGame();onlineReady=true;startClock()}
 function cleanupOnline(){if(conn){try{conn.close()}catch{}}if(peer){try{peer.destroy()}catch{}}conn=null;peer=null;onlineReady=false;room="";isHost=false;clearInterval(clockTimer)}
-function createOnline(){cleanupOnline();mode="online";isHost=true;humanColor="w";room=Math.random().toString(36).slice(2,8).toUpperCase();const peerId="chessroom-"+room.toLowerCase();$("#hostInfo").classList.remove("hidden");$("#hostInfo").innerHTML='<div class="kicker">YOUR ROOM CODE</div><strong class="room-code">'+room+'</strong><button class="action" id="copyRoom">COPY CODE</button><p class="muted">Waiting for your opponent to connect…</p>';$("#copyRoom").onclick=()=>navigator.clipboard?.writeText(room).then(()=>toast("Room code copied")).catch(()=>toast("Room code: "+room));setConnection("CONNECTING");peer=new window.Peer(peerId);peer.on("open",()=>{setConnection("ROOM OPEN");toast("Room created. Share your code.");});peer.on("connection",c=>{if(conn){c.close();return}conn=c;wireHostConnection();showOnlineGame("w");toast("Opponent connected! You play White.");});peer.on("error",e=>{setConnection("CONNECTION ERROR",false);toast("Could not create room: "+e.type);});}
-function joinOnline(){cleanupOnline();mode="online";isHost=false;humanColor="b";room=$("#joinCode").value.trim().toUpperCase();if(!/^[A-Z0-9]{6}$/.test(room)){toast("Enter a valid 6-character room code.");return}setConnection("CONNECTING");peer=new window.Peer();peer.on("open",()=>{conn=peer.connect("chessroom-"+room.toLowerCase(),{reliable:true});conn.on("open",()=>{showOnlineGame("b");conn.send({type:"hello"});setConnection("CONNECTED");toast("Connected. You play Black.");});conn.on("data",onGuestData);conn.on("close",()=>{onlineReady=false;toast("Host disconnected.");setConnection("DISCONNECTED",false)});});peer.on("error",e=>{setConnection("CONNECTION ERROR",false);toast(e.type==="peer-unavailable"?"Room not found. Check the code.":"Connection failed: "+e.type)});}
+function createOnline(){if(!requireAuth())return;cleanupOnline();mode="online";isHost=true;humanColor="w";room=Math.random().toString(36).slice(2,8).toUpperCase();const peerId="chessroom-"+room.toLowerCase();$("#hostInfo").classList.remove("hidden");$("#hostInfo").innerHTML='<div class="kicker">YOUR ROOM CODE</div><strong class="room-code">'+room+'</strong><button class="action" id="copyRoom">COPY CODE</button><p class="muted">Waiting for your opponent to connect…</p>';$("#copyRoom").onclick=()=>navigator.clipboard?.writeText(room).then(()=>toast("Room code copied")).catch(()=>toast("Room code: "+room));setConnection("CONNECTING");peer=new window.Peer(peerId);peer.on("open",()=>{setConnection("ROOM OPEN");toast("Room created. Share your code.");});peer.on("connection",c=>{if(conn){c.close();return}conn=c;wireHostConnection();showOnlineGame("w");toast("Opponent connected! You play White.");});peer.on("error",e=>{setConnection("CONNECTION ERROR",false);toast("Could not create room: "+e.type);});}
+function joinOnline(){if(!requireAuth())return;cleanupOnline();mode="online";isHost=false;humanColor="b";room=$("#joinCode").value.trim().toUpperCase();if(!/^[A-Z0-9]{6}$/.test(room)){toast("Enter a valid 6-character room code.");return}setConnection("CONNECTING");peer=new window.Peer();peer.on("open",()=>{conn=peer.connect("chessroom-"+room.toLowerCase(),{reliable:true});conn.on("open",()=>{showOnlineGame("b");conn.send({type:"hello"});setConnection("CONNECTED");toast("Connected. You play Black.");});conn.on("data",onGuestData);conn.on("close",()=>{onlineReady=false;toast("Host disconnected.");setConnection("DISCONNECTED",false)});});peer.on("error",e=>{setConnection("CONNECTION ERROR",false);toast(e.type==="peer-unavailable"?"Room not found. Check the code.":"Connection failed: "+e.type)});}
 function wireHostConnection(){conn.on("open",()=>{});conn.on("data",msg=>{if(msg?.type==="hello"){conn.send({type:"sync",moves:chess.history({verbose:true}).map(m=>({from:m.from,to:m.to,promotion:m.promotion}))});return}if(msg?.type==="move"&&onlineReady&&chess.turn()==="b"){try{const m=chess.move({from:msg.from,to:msg.to,promotion:msg.promotion||"q"});if(!m)return;lastMove={from:m.from,to:m.to};selected=null;legalTargets=[];render();updateStatus();updateHistory();sendSync();if(chess.isGameOver())finishPosition()}catch{conn.send({type:"error",message:"Illegal move rejected."})}}});conn.on("close",()=>{onlineReady=false;toast("Opponent disconnected.");setConnection("OPPONENT LEFT",false)});}
 function sendSync(){if(conn?.open)conn.send({type:"sync",moves:chess.history({verbose:true}).map(m=>({from:m.from,to:m.to,promotion:m.promotion}))})}
 function onGuestData(msg){if(msg?.type==="sync"){try{chess.reset();for(const m of msg.moves)chess.move(m);const h=chess.history({verbose:true});lastMove=h.length?{from:h[h.length-1].from,to:h[h.length-1].to}:null;selected=null;legalTargets=[];render();updateStatus();updateHistory();updateClocks();if(chess.isGameOver()){if(mode==="online")gameRewarded=true;finishPosition()}}catch{toast("Received an invalid game update.")}}else if(msg?.type==="error")toast(msg.message||"Move rejected.");}
@@ -233,5 +337,13 @@ async function coachLastMove(){
 }
 
 function undo(){if(mode!=="bot"||botBusy||chess.history().length===0)return;chess.undo();if(chess.turn()!==humanColor&&chess.history().length)chess.undo();lastMove=null;selected=null;legalTargets=[];render();updateHistory();updateStatus();updateClocks();hideGameOver()}
-$("#playBot").onclick=startBot;$("#openOnline").onclick=openOnline;$("#createOnline").onclick=createOnline;$("#joinOnline").onclick=joinOnline;$("#thinkBtn").onclick=think;$("#undoBtn").onclick=undo;$("#newGameBtn").onclick=()=>{if(mode==="online"){if(isHost){newGame();sendSync()}else toast("Only the host can restart the online match.")}else newGame()};$("#flipBoard").onclick=()=>{flipped=!flipped;render()};$("#rematch").onclick=()=>{if(mode==="online"&&!isHost){toast("Ask the host to start a rematch.");return}newGame();if(mode==="online")sendSync();startClock()};$("#closeOver").onclick=hideGameOver;$("#difficulty").onchange=()=>toast("Bot strength updated.");$("#analyzeBtn").onclick=analyzePosition;$("#coachBtn").onclick=coachLastMove;$("#soundToggle").onclick=()=>{soundOn=!soundOn;$("#soundToggle").textContent="SOUND "+(soundOn?"ON":"OFF")};document.querySelectorAll("[data-home]").forEach(b=>b.onclick=()=>{cleanupOnline();showView("home");setConnection("READY")});
-initPersonalization();renderElo();render();updateStatus();updateHistory();
+$("#authForm").addEventListener("submit",submitAuth);
+$("#verifyForm").addEventListener("submit",verifySignup);
+$("#authSwitch").onclick=()=>setAuthMode(authMode==="signup"?"signin":"signup");
+$("#resendCode").onclick=resendVerification;
+$("#backToAuth").onclick=()=>{setAuthMode("signup");$("#authEmail").value=pendingSignupEmail};
+$("#forgotPassword").onclick=resetPassword;
+$("#signOutBtn").onclick=signOut;
+$("#initialElo").oninput=()=>$("#initialEloValue").textContent=$("#initialElo").value;
+$("#playBot").onclick=()=>{if(requireAuth())startBot()};$("#openOnline").onclick=()=>{if(requireAuth())openOnline()};$("#createOnline").onclick=createOnline;$("#joinOnline").onclick=joinOnline;$("#thinkBtn").onclick=think;$("#undoBtn").onclick=undo;$("#newGameBtn").onclick=()=>{if(mode==="online"){if(isHost){newGame();sendSync()}else toast("Only the host can restart the online match.")}else newGame()};$("#flipBoard").onclick=()=>{flipped=!flipped;render()};$("#rematch").onclick=()=>{if(mode==="online"&&!isHost){toast("Ask the host to start a rematch.");return}newGame();if(mode==="online")sendSync();startClock()};$("#closeOver").onclick=hideGameOver;$("#difficulty").onchange=()=>toast("Bot strength updated.");$("#analyzeBtn").onclick=analyzePosition;$("#coachBtn").onclick=coachLastMove;$("#soundToggle").onclick=()=>{soundOn=!soundOn;$("#soundToggle").textContent="SOUND "+(soundOn?"ON":"OFF")};document.querySelectorAll("[data-home]").forEach(b=>b.onclick=()=>{cleanupOnline();showView("home");setConnection("READY")});
+initPersonalization();renderElo();render();updateStatus();updateHistory();bootAuth();
