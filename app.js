@@ -7,6 +7,50 @@ const VALUE = {p:100,n:320,b:335,r:500,q:900,k:20000};
 let mode="bot", humanColor="w", selected=null, legalTargets=[], flipped=false, lastMove=null;
 let peer=null, conn=null, room="", isHost=false, onlineReady=false, botBusy=false, hintBusy=false;
 let clocks={w:600,b:600}, clockTimer=null, soundOn=false, lastTip=null;
+let stockfishWorker=null, engineReady=null, engineBusy=false;
+const STOCKFISH_URL="https://cdn.jsdelivr.net/npm/stockfish@19.0.2/stockfish-19-lite-single.js";
+function initStockfish(){
+ if(stockfishWorker)return engineReady;
+ engineReady=new Promise((resolve,reject)=>{
+  try{
+   stockfishWorker=new Worker(STOCKFISH_URL);
+   const timeout=setTimeout(()=>reject(new Error("Stockfish initialization timed out")),20000);
+   stockfishWorker.onmessage=e=>{
+    const line=String(e.data||"");
+    if(line==="uciok")stockfishWorker.postMessage("isready");
+    else if(line==="readyok"){clearTimeout(timeout);resolve(true);}
+   };
+   stockfishWorker.onerror=()=>{clearTimeout(timeout);reject(new Error("Stockfish could not load"));};
+   stockfishWorker.postMessage("uci");
+  }catch(err){reject(err);}
+ });
+ return engineReady;
+}
+function stockfishSearch(fen,depth){
+ return initStockfish().then(()=>new Promise((resolve,reject)=>{
+  if(engineBusy){reject(new Error("Engine is busy"));return;}
+  engineBusy=true;
+  let scoreText="Not available";
+  const onMessage=e=>{
+   const line=String(e.data||"");
+   const cp=line.match(/\bscore cp (-?\d+)/),mate=line.match(/\bscore mate (-?\d+)/);
+   if(cp)scoreText=(Number(cp[1])/100).toFixed(2)+" pawns";
+   if(mate)scoreText="Mate in "+mate[1];
+   const best=line.match(/^bestmove\s+(\S+)/);
+   if(best){stockfishWorker.removeEventListener("message",onMessage);engineBusy=false;resolve({uci:best[1],evaluation:scoreText});}
+  };
+  stockfishWorker.addEventListener("message",onMessage);
+  stockfishWorker.postMessage("position fen "+fen);
+  stockfishWorker.postMessage("go depth "+depth);
+  setTimeout(()=>{if(engineBusy)stockfishWorker.postMessage("stop");},12000);
+ }));
+}
+function uciToMove(g,uci){
+ if(!uci||uci==="(none)"||uci==="0000")return null;
+ const from=uci.slice(0,2),to=uci.slice(2,4),promotion=uci[4]||"q";
+ return g.moves({verbose:true}).find(m=>m.from===from&&m.to===to&&(!m.promotion||m.promotion===promotion))||null;
+}
+
 
 function toast(msg){const el=$("#toast");el.textContent=msg;el.classList.add("show");setTimeout(()=>el.classList.remove("show"),2200)}
 function showView(id){document.querySelectorAll(".view").forEach(v=>v.classList.toggle("active",v.id===id))}
@@ -38,8 +82,41 @@ function search(g,depth,alpha=-Infinity,beta=Infinity,ply=0){if(g.isCheckmate())
 function findBestMove(g,depth){const moves=g.moves({verbose:true});if(!moves.length)return null;let best=-Infinity,candidates=[];for(const m of moves.sort((a,b)=>moveOrder(b)-moveOrder(a))){g.move({from:m.from,to:m.to,promotion:m.promotion});const score=-search(g,depth-1,-Infinity,Infinity,1);g.undo();if(score>best){best=score;candidates=[{m,score}]}else if(score>=best-18)candidates.push({m,score})}return {move:candidates[Math.floor(Math.random()*Math.min(candidates.length,depth===1?4:2))].m,score:best}}
 function describeMove(g,m){if(m.san?.includes("#"))return "This is checkmate. It ends the game immediately.";if(m.san?.includes("+"))return "This gives check, forcing the opponent to respond to the king's threat.";if(m.flags?.includes("k")||m.flags?.includes("q"))return "Castling moves your king to safety and brings a rook toward the center.";if(m.captured)return "This captures the opponent's "+pieceName(m.captured)+". Check whether the recapture is safe before playing it.";if(m.promotion)return "Promote the pawn, usually to a queen, and create a decisive material advantage.";const center=["d4","e4","d5","e5"];if(center.includes(m.to))return "This move fights for the center, giving your pieces more useful squares and influence.";const piece=g.get(m.from);if(piece?.type==="n"||piece?.type==="b")return "Develops a minor piece toward a more active square and helps prepare your next phase.";if(piece?.type==="p")return "Improves your pawn structure and opens lines for your pieces. Check the opponent's replies before committing.";return "Improves your piece activity. The search found this move to be the strongest continuation in the current position."}
 function pieceName(p){return ({p:"pawn",n:"knight",b:"bishop",r:"rook",q:"queen",k:"king"})[p]||"piece"}
-function think(){if(hintBusy||chess.isGameOver()||(mode==="online"&&chess.turn()!==humanColor))return;hintBusy=true;$("#thinking").hidden=false;$("#thinkBtn").disabled=true;$("#tipContent").innerHTML='<div class="thinking"><span class="spinner"></span> Checking threats, captures and king safety…</div>';setTimeout(()=>{const depth=Number($("#difficulty").value)>=4?3:2;const result=findBestMove(new Chess(chess.fen()),depth);hintBusy=false;$("#thinking").hidden=true;$("#thinkBtn").disabled=false;if(!result){toast("No legal moves.");return}const m=result.move;lastTip=m;const san=m.san;const detail=describeMove(chess,m);$("#tipContent").innerHTML='<div class="tip-result"><span class="tip-move">'+safeText(san)+'</span><span class="tip-eval">SEARCH DEPTH '+depth+'</span><p>'+safeText(detail)+'</p><small>Suggested move: '+m.from.toUpperCase()+' → '+m.to.toUpperCase()+'. The evaluation is an estimate, not a guarantee.</small><div style="margin-top:14px"><button class="action primary" id="playTip">PLAY THIS MOVE →</button></div></div>';$("#playTip").onclick=()=>{if(mode==="online"&&chess.turn()!==humanColor)return toast("It is not your turn.");makeMove(m.from,m.to,m.promotion||"q")};},40)}
-function botMove(){if(mode!=="bot"||chess.isGameOver()||chess.turn()===humanColor){botBusy=false;return}botBusy=true;$("#statusMessage").textContent="Chess Bot is thinking…";setTimeout(()=>{const level=Number($("#difficulty").value),depth=level===1?1:level===2?2:3;const result=findBestMove(chess,depth);if(result){const m=result.move;chess.move({from:m.from,to:m.to,promotion:m.promotion||"q"});lastMove={from:m.from,to:m.to};render();updateHistory();updateStatus();updateClocks();if(chess.isGameOver())finishPosition()}botBusy=false},100)}
+async function think(){
+ if(hintBusy||chess.isGameOver()||(mode==="online"&&chess.turn()!==humanColor))return;
+ hintBusy=true;$("#thinking").hidden=false;$("#thinkBtn").disabled=true;
+ $("#tipContent").innerHTML='<div class="thinking"><span class="spinner"></span> Stockfish is analyzing the position…</div>';
+ try{
+  const depth=Number($("#difficulty").value)>=4?15:12;
+  const result=await stockfishSearch(chess.fen(),depth);
+  const m=uciToMove(new Chess(chess.fen()),result.uci);
+  if(!m)throw new Error("No legal move returned");
+  lastTip=m;
+  $("#tipContent").innerHTML='<div class="tip-result"><span class="tip-move">'+safeText(m.san)+'</span><span class="tip-eval">STOCKFISH · DEPTH '+depth+'</span><p>'+safeText(describeMove(chess,m))+'</p><small>Engine evaluation: '+safeText(result.evaluation)+'. This is an estimate of the current position.</small><div style="margin-top:14px"><button class="action primary" id="playTip">PLAY THIS MOVE →</button></div></div>';
+  $("#playTip").onclick=()=>{if(mode==="online"&&chess.turn()!==humanColor)return toast("It is not your turn.");makeMove(m.from,m.to,m.promotion||"q")};
+ }catch(err){
+  toast("Stockfish unavailable. Using local analysis instead.");
+  const fallback=findBestMove(new Chess(chess.fen()),2);
+  if(fallback){const m=fallback.move;$("#tipContent").textContent="Suggested move: "+m.san+". "+describeMove(chess,m)}
+ }finally{hintBusy=false;$("#thinking").hidden=true;$("#thinkBtn").disabled=false;}
+}
+async function botMove(){
+ if(mode!=="bot"||chess.isGameOver()||chess.turn()===humanColor){botBusy=false;return}
+ botBusy=true;$("#statusMessage").textContent="Stockfish is thinking…";
+ try{
+  const level=Number($("#difficulty").value),depth=[0,5,8,11,14][level]||11;
+  const result=await stockfishSearch(chess.fen(),depth);
+  const m=uciToMove(chess,result.uci);
+  if(!m)throw new Error("No legal move returned");
+  chess.move({from:m.from,to:m.to,promotion:m.promotion||"q"});
+  lastMove={from:m.from,to:m.to};render();updateHistory();updateStatus();updateClocks();
+  if(chess.isGameOver())finishPosition();
+ }catch(err){
+  toast("Stockfish failed to load. Using the backup bot.");
+  const result=findBestMove(chess,Math.min(3,Number($("#difficulty").value)));
+  if(result){const m=result.move;chess.move({from:m.from,to:m.to,promotion:m.promotion||"q"});lastMove={from:m.from,to:m.to};render();updateHistory();updateStatus();updateClocks();if(chess.isGameOver())finishPosition();}
+ }finally{botBusy=false;}
+}
 function undo(){if(mode!=="bot"||botBusy||chess.history().length===0)return;chess.undo();if(chess.turn()!==humanColor&&chess.history().length)chess.undo();lastMove=null;selected=null;legalTargets=[];render();updateHistory();updateStatus();updateClocks();hideGameOver()}
 $("#playBot").onclick=startBot;$("#openOnline").onclick=openOnline;$("#createOnline").onclick=createOnline;$("#joinOnline").onclick=joinOnline;$("#thinkBtn").onclick=think;$("#undoBtn").onclick=undo;$("#newGameBtn").onclick=()=>{if(mode==="online"){if(isHost){newGame();sendSync()}else toast("Only the host can restart the online match.")}else newGame()};$("#flipBoard").onclick=()=>{flipped=!flipped;render()};$("#rematch").onclick=()=>{if(mode==="online"&&!isHost){toast("Ask the host to start a rematch.");return}newGame();if(mode==="online")sendSync();startClock()};$("#closeOver").onclick=hideGameOver;$("#difficulty").onchange=()=>toast("Bot strength updated.");$("#soundToggle").onclick=()=>{soundOn=!soundOn;$("#soundToggle").textContent="SOUND "+(soundOn?"ON":"OFF")};document.querySelectorAll("[data-home]").forEach(b=>b.onclick=()=>{cleanupOnline();showView("home");setConnection("READY")});
 render();updateStatus();updateHistory();
