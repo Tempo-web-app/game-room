@@ -1,9 +1,45 @@
 <!doctype html>
 <html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#101820"><title>Chess Room</title><link rel="stylesheet" href="./styles.css"><script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script></head>
 <body>
-<header class="topbar"><a class="brand" href="./"><span class="brand-icon">♞</span> CHESS ROOM</a><div class="top-actions"><span id="connectionStatus" class="status"><i></i> READY</span><button class="quiet" id="soundToggle">SOUND OFF</button></div></header>
+<header class="topbar"><a class="brand" href="./"><span class="brand-icon">♞</span> CHESS ROOM</a><div class="top-actions"><span id="connectionStatus" class="status"><i></i> READY</span><button class="quiet hidden" id="signOutBtn">SIGN OUT</button><button class="quiet" id="soundToggle">SOUND OFF</button></div></header>
 <main>
-<section id="home" class="view active">
+<section id="auth" class="view active">
+ <div class="auth-shell">
+  <div class="auth-brand"><span class="brand-icon">♞</span><span>CHESS ROOM ACCOUNT</span></div>
+  <div class="auth-card">
+   <div class="kicker" id="authEyebrow">WELCOME BACK</div>
+   <h1 id="authTitle">Your game.<br><em>Your rating.</em></h1>
+   <p class="muted" id="authDescription">Sign in to continue to your chess room.</p>
+   <form id="authForm">
+    <label class="auth-label" for="authDisplayName" id="displayNameLabel">DISPLAY NAME</label>
+    <input id="authDisplayName" maxlength="18" autocomplete="nickname" placeholder="Your chess name">
+    <label class="auth-label" for="authEmail">EMAIL ADDRESS</label>
+    <input id="authEmail" type="email" required autocomplete="email" placeholder="you@example.com">
+    <label class="auth-label" for="authPassword">PASSWORD</label>
+    <input id="authPassword" type="password" required minlength="8" autocomplete="current-password" placeholder="At least 8 characters">
+    <div id="initialRatingBox" class="rating-choice">
+     <div class="rating-choice-head"><label class="auth-label" for="initialElo">CHOOSE YOUR STARTING ELO</label><strong id="initialEloValue">1200</strong></div>
+     <input id="initialElo" type="range" min="400" max="2000" step="100" value="1200">
+     <div class="rating-range"><span>400 · New player</span><span>2000 · Experienced</span></div>
+     <small>This is your starting rating, not a permanent rating. You cannot edit it after creating your account.</small>
+    </div>
+    <button class="action primary auth-submit" id="authSubmit" type="submit">SIGN IN <span>→</span></button>
+   </form>
+   <div id="verifyPanel" class="verify-panel hidden">
+    <div class="verify-icon">✉</div><h2>Check your inbox.</h2>
+    <p class="muted">Enter the six-digit code sent to <strong id="verifyEmail"></strong>.</p>
+    <form id="verifyForm"><label class="auth-label" for="verifyCode">EMAIL VERIFICATION CODE</label><input id="verifyCode" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" placeholder="000000" required><button class="action primary auth-submit" type="submit">VERIFY EMAIL <span>→</span></button></form>
+    <button class="text-button" id="resendCode" type="button">RESEND CODE</button>
+    <button class="text-button" id="backToAuth" type="button">USE A DIFFERENT EMAIL</button>
+   </div>
+   <div id="authMessage" class="auth-message" role="status" aria-live="polite"></div>
+   <div class="auth-footer"><span id="authSwitchText">New to Chess Room?</span> <button class="text-button" id="authSwitch" type="button">Create an account</button></div>
+   <button class="text-button forgot-button" id="forgotPassword" type="button">Forgot password?</button>
+  </div>
+  <p class="auth-footnote">Your starting Elo is locked at signup. Your rating history belongs to your account.</p>
+ </div>
+</section>
+<section id="home" class="view">
  <div class="hero"><div class="kicker">THINK AHEAD. PLAY BETTER.</div><h1>Your next move<br>starts <em>here.</em></h1><p>A proper chess room. Play a thinking bot, challenge a friend online, or get a board-aware hint when you're stuck.</p></div>
  <div class="home-elo panel"><div class="elo-avatar">♟</div><div class="elo-main"><div class="elo-meta"><b id="homeEloName">Player</b><span>CHESS RATING</span></div><div class="elo-rating" id="homeEloRating">1200</div><small id="homeEloPeak">Peak 1200</small></div><div class="elo-record" id="homeEloRecord">0W · 0D · 0L</div></div>
  <div class="mode-grid">
