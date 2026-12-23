@@ -77,3 +77,25 @@ body.anim-slow{--piece-anim:.42s}
 @media(max-width:600px){.auth-shell{padding:35px 0}.auth-card{padding:23px 19px}.auth-card h1{font-size:44px}}
 
 .recovery-panel input{margin:0}
+
+
+/* Authentication motion: restrained, quick, and reduced-motion aware. */
+.auth-brand{animation:auth-brand-in .55s cubic-bezier(.2,.8,.2,1) both}
+.auth-card{transform-origin:50% 35%;animation:auth-card-in .55s cubic-bezier(.2,.8,.2,1) both}
+.auth-card.auth-transition{animation:auth-card-swap .42s cubic-bezier(.2,.8,.2,1) both}
+.auth-card #authForm:not(.hidden),.auth-card .verify-panel:not(.hidden){animation:auth-panel-in .38s cubic-bezier(.2,.8,.2,1) both}
+.auth-card input,.auth-card select{transition:border-color .2s,background-color .2s,box-shadow .2s,transform .2s}
+.auth-card input:focus{box-shadow:0 0 0 3px #b8d8c01c;transform:translateY(-1px)}
+.auth-card .auth-submit{transition:transform .2s,box-shadow .2s,filter .2s}
+.auth-card .auth-submit:hover{transform:translateY(-2px);box-shadow:0 10px 24px #0003;filter:brightness(1.04)}
+.auth-card .text-button{transition:color .18s,letter-spacing .18s}
+.auth-card .text-button:hover{color:var(--accent2);letter-spacing:.03em}
+.rating-choice{transition:border-color .25s,background-color .25s,transform .25s}
+.rating-choice:focus-within{border-color:#b8d8c066;background:#14221d;transform:translateY(-1px)}
+.verify-icon{animation:verify-float 2.8s ease-in-out infinite}
+@keyframes auth-brand-in{from{opacity:0;transform:translateY(-9px);letter-spacing:.24em}to{opacity:1;transform:none;letter-spacing:.16em}}
+@keyframes auth-card-in{from{opacity:0;transform:translateY(18px) scale(.985)}to{opacity:1;transform:none}}
+@keyframes auth-card-swap{0%{opacity:.78;transform:translateY(7px) scale(.995)}100%{opacity:1;transform:none}}
+@keyframes auth-panel-in{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+@keyframes verify-float{0%,100%{transform:translateY(0)}50%{transform:translateY(-4px)}}
+@media(prefers-reduced-motion:reduce){.auth-brand,.auth-card,.auth-card.auth-transition,.auth-card #authForm:not(.hidden),.auth-card .verify-panel:not(.hidden),.verify-icon{animation:none!important}.auth-card input,.auth-card select,.auth-card .auth-submit,.auth-card .text-button,.rating-choice{transition:none!important}}
