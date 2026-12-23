@@ -216,7 +216,8 @@ async function signOut(){
  await supabase.auth.signOut();cleanupOnline();userSession=null;currentProfile=null;eloProfile={rating:1200,highest:1200,games:0,wins:0,losses:0,draws:0};
  $("#signOutBtn").classList.add("hidden");setAuthMode("signin");showView("auth");setConnection("SIGNED OUT",false);
 }
-\nfunction toast(msg){const el=$("#toast");el.textContent=msg;el.classList.add("show");setTimeout(()=>el.classList.remove("show"),2200)}
+
+function toast(msg){const el=$("#toast");el.textContent=msg;el.classList.add("show");setTimeout(()=>el.classList.remove("show"),2200)}
 function showView(id){
  if(id!=="auth"&&!requireAuth())return;
  document.querySelectorAll(".view").forEach(v=>v.classList.toggle("active",v.id===id));
@@ -369,7 +370,8 @@ async function coachLastMove(){
 
 function undo(){if(mode!=="bot"||botBusy||chess.history().length===0)return;chess.undo();if(chess.turn()!==humanColor&&chess.history().length)chess.undo();lastMove=null;selected=null;legalTargets=[];render();updateHistory();updateStatus();updateClocks();hideGameOver()}
 $("#authForm").addEventListener("submit",submitAuth);
-$("#verifyForm").addEventListener("submit",verifySignup);\n$("#recoveryForm").addEventListener("submit",submitNewPassword);
+$("#verifyForm").addEventListener("submit",verifySignup);
+$("#recoveryForm").addEventListener("submit",submitNewPassword);
 $("#authSwitch").onclick=()=>setAuthMode(authMode==="signup"?"signin":"signup");
 $("#resendCode").onclick=resendVerification;
 $("#backToAuth").onclick=()=>{setAuthMode("signup");$("#authEmail").value=pendingSignupEmail};
