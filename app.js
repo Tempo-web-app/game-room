@@ -6,7 +6,7 @@ const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_Jr-EKiXJgSRCpDZEL7RkCA_huF2Grpw
 const supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
   auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
 });
-let userSession = null, currentProfile = null, pendingSignupEmail = "", authMode = "signin";
+let userSession = null, currentProfile = null, pendingSignupEmail = "", authMode = "signin", authBusy = false;
 
 const $ = (s) => document.querySelector(s);
 const chess = new Chess();
@@ -116,7 +116,7 @@ async function loadAccountProfile(session){
  userSession=session;
  const user=session?.user;
  if(!user?.email_confirmed_at){currentProfile=null;showView("auth");$("#signOutBtn").classList.add("hidden");return false}
- const {data,error}=await supabase.from("profiles").select("user_id,display_name,initial_elo,rating,wins,draws,losses").eq("user_id",user.id).single();
+ const {data,error}=await supabase.from("chess_profiles").select("user_id,display_name,initial_elo,rating,wins,draws,losses").eq("user_id",user.id).single();
  if(error||!data){
   currentProfile=null;showView("auth");
   authMessage("Your account is verified, but its player profile is not ready yet. Please try again later.",true);
@@ -124,7 +124,7 @@ async function loadAccountProfile(session){
  }
  currentProfile=data;
  eloProfile={rating:data.rating,highest:data.rating,games:(data.wins||0)+(data.draws||0)+(data.losses||0),wins:data.wins||0,draws:data.draws||0,losses:data.losses||0};
- $("#playerName").value=data.display_name||"";
+ $("#playerName").value=data.display_name||"";try{localStorage.setItem("chessroom-name",data.display_name||"")}catch{}
  $("#signOutBtn").classList.remove("hidden");
  renderElo();showView("home");setConnection("SIGNED IN");
  return true;
