@@ -38,19 +38,31 @@ function stockfishSearch(fen,depth){
  return initStockfish().then(()=>new Promise((resolve,reject)=>{
   if(engineBusy){reject(new Error("Engine is busy"));return;}
   engineBusy=true;
-  let scoreText="Not available", scoreCp=null, scoreMate=null;
+  let scoreText="Not available", scoreCp=null, scoreMate=null, settled=false;
+  let stopTimer=null, failTimer=null;
+  const finish=(error,result)=>{
+   if(settled)return;
+   settled=true;
+   clearTimeout(stopTimer);clearTimeout(failTimer);
+   stockfishWorker.removeEventListener("message",onMessage);
+   engineBusy=false;
+   if(error)reject(error);else resolve(result);
+  };
   const onMessage=e=>{
    const line=String(e.data||"");
    const cp=line.match(/\bscore cp (-?\d+)/),mate=line.match(/\bscore mate (-?\d+)/);
-   if(cp)scoreText=(Number(cp[1])/100).toFixed(2)+" pawns";
-   if(mate)scoreText="Mate in "+mate[1];
+   if(cp){scoreCp=Number(cp[1]);scoreMate=null;scoreText=(scoreCp/100).toFixed(2)+" pawns";}
+   if(mate){scoreMate=Number(mate[1]);scoreCp=null;scoreText="Mate in "+scoreMate;}
    const best=line.match(/^bestmove\s+(\S+)/);
-   if(best){stockfishWorker.removeEventListener("message",onMessage);engineBusy=false;resolve({uci:best[1],evaluation:scoreText,scoreCp,scoreMate});}
+   if(best)finish(null,{uci:best[1],evaluation:scoreText,scoreCp,scoreMate});
   };
   stockfishWorker.addEventListener("message",onMessage);
-  stockfishWorker.postMessage("position fen "+fen);
-  stockfishWorker.postMessage("go depth "+depth);
-  setTimeout(()=>{if(engineBusy)stockfishWorker.postMessage("stop");},12000);
+  try{
+   stockfishWorker.postMessage("position fen "+fen);
+   stockfishWorker.postMessage("go depth "+depth);
+   stopTimer=setTimeout(()=>{if(!settled)stockfishWorker.postMessage("stop");},12000);
+   failTimer=setTimeout(()=>finish(new Error("Stockfish search timed out. Please try again.")),16000);
+  }catch(error){finish(error);}
  }));
 }
 function uciToMove(g,uci){
@@ -86,16 +98,21 @@ function completeRankedBotGame(score,reason){
  if(gameRewarded)return;
  gameRewarded=true;
  if(mode!=="bot")return;
- const level=Number($("#difficulty")?.value||3),opponentRating=BOT_RATINGS[level]||1250;
- updateElo(score,opponentRating,reason);
+ toast("Unrated bot game finished. Your account Elo is unchanged.");
 }
 
 function authMessage(message,isError=false){
  const el=$("#authMessage"); if(!el)return;
  el.textContent=message; el.classList.toggle("error",isError); el.classList.toggle("success",!isError&&!!message);
 }
+function animateAuthCard(){
+ const card=$(".auth-card");if(!card)return;
+ card.classList.remove("auth-transition");
+ void card.offsetWidth;
+ card.classList.add("auth-transition");
+}
 function setAuthMode(next){
- authMode=next; $("#authForm").classList.remove("hidden"); $("#verifyPanel").classList.add("hidden"); $("#recoveryPanel").classList.add("hidden"); $("#recoveryPanel").classList.add("hidden");
+ authMode=next; animateAuthCard(); $("#authForm").classList.remove("hidden"); $("#verifyPanel").classList.add("hidden"); $("#recoveryPanel").classList.add("hidden"); $("#recoveryPanel").classList.add("hidden");
  const signup=next==="signup";
  $("#authEyebrow").textContent=signup?"CREATE YOUR ACCOUNT":"WELCOME BACK";
  $("#authTitle").innerHTML=signup?'Your game.<br><em>Your rating.</em>':'Welcome<br><em>back.</em>';
@@ -148,7 +165,7 @@ async function submitAuth(event){
    const {data,error}=await supabase.auth.signUp({email,password,options:{data:{display_name:displayName,initial_elo:initialElo}}});
    if(error)throw error;
    if(data.session&&data.user?.email_confirmed_at){await loadAccountProfile(data.session);return}
-   pendingSignupEmail=email;$("#verifyEmail").textContent=email;$("#authForm").classList.add("hidden");$("#verifyPanel").classList.remove("hidden");$("#authEyebrow").textContent="ONE LAST STEP";$("#authTitle").innerHTML='Verify your<br><em>email.</em>';$("#authDescription").textContent="Your account is reserved. Confirm your email to unlock the chess room.";authMessage("A verification email has been requested. Check your inbox and spam folder.");
+   pendingSignupEmail=email;$("#verifyEmail").textContent=email;$("#authForm").classList.add("hidden");$("#verifyPanel").classList.remove("hidden");animateAuthCard();$("#authEyebrow").textContent="ONE LAST STEP";$("#authTitle").innerHTML='Verify your<br><em>email.</em>';$("#authDescription").textContent="Your account is reserved. Confirm your email to unlock the chess room.";authMessage("A verification email has been requested. Check your inbox and spam folder.");
   }else{
    const {data,error}=await supabase.auth.signInWithPassword({email,password});
    if(error)throw error;
@@ -191,7 +208,7 @@ async function submitNewPassword(event){
 }
 supabase.auth.onAuthStateChange((event,session)=>{
  if(event==="PASSWORD_RECOVERY"){
-  userSession=session;showView("auth");$("#authForm").classList.add("hidden");$("#verifyPanel").classList.add("hidden");$("#recoveryPanel").classList.remove("hidden");$("#authTitle").innerHTML='Reset your<br><em>password.</em>';$("#authDescription").textContent="Choose a new password to finish recovery.";
+  userSession=session;showView("auth");$("#authForm").classList.add("hidden");$("#verifyPanel").classList.add("hidden");$("#recoveryPanel").classList.remove("hidden");animateAuthCard();$("#authTitle").innerHTML='Reset your<br><em>password.</em>';$("#authDescription").textContent="Choose a new password to finish recovery.";
  }
 });
 
