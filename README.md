@@ -1,53 +1,35 @@
-# PartyRush
+# Chess Room
 
-A browser-based party game with ten mini-games, five-round matches, scoring and a leaderboard.
+A browser chess room replacing the previous PartyRush prototype.
 
-## Current status
+## Features
 
-This repository contains the first playable frontend prototype.
+- Full legal chess rules through chess.js: check, checkmate, stalemate, castling, en passant, promotion, repetition and draw detection.
+- Click-to-move board with legal destination hints, last-move highlighting and board flip.
+- Search-based chess bot with four selectable strengths.
+- Board-aware **Think for me** feature: searches legal continuations, then explains the recommended move and lets the player play it.
+- Online private rooms using PeerJS peer-to-peer data connections. The host is White and validates Black's move requests before broadcasting the move history.
+- Move list, simple clocks, undo in bot mode, rematch and responsive layout.
 
-- [x] Responsive arcade-style home screen
-- [x] Practice lobby and room-code UI
-- [x] Ten mini-game prototypes
-- [x] Round timer, score accumulation, leaderboard and final screen
-- [x] Keyboard and pointer controls for supported games
-- [ ] Real-time online rooms
-- [ ] Persistent player identity and reconnect
-- [ ] Server-authoritative timers and score validation
-- [ ] True simultaneous multiplayer gameplay
+## Run
 
-The lobby currently creates a local practice room with test opponents. Entering a room code does not connect to another browser yet.
+Deploy the repository as a static site (for example on Vercel), or serve it locally over HTTP. The app loads chess.js and PeerJS from public CDNs, so internet access is required.
 
-## Run locally
+## Online play
 
-Open `index.html` in a modern browser. No build step is required.
+1. Both players open the deployed site.
+2. Host selects **Online Match → Create Room** and shares the six-character code.
+3. Guest selects **Join Room** and enters the code.
+4. Host plays White; guest plays Black.
 
-## Mini-games
+PeerJS uses its public signaling service for connection setup. The match itself is peer-to-peer. The host browser validates incoming moves and sends the complete move list to the guest. This is suitable for casual private games, not tournament-grade anti-cheat or guaranteed uptime. If the host closes the page, the room ends.
 
-1. Last Floor — grid survival and movement
-2. The Impostor — secret-role clue and voting prototype
-3. Hot Potato — pass-the-item reaction prototype
-4. Draw & Destroy — pointer/touch drawing canvas
-5. Chaos Run — lane-switching runner prototype
-6. The Auction — hidden-reward bidding prototype
-7. King of the Hill — movement and zone control
-8. Trap Room — three-door risk/reward choices
-9. Space Sabotage — repair-task prototype
-10. Block Battle — falling-block puzzle prototype
+## Bot and hints
 
-## Planned online architecture
+The bot uses legal move generation and alpha-beta minimax search with a material and positional evaluation. The hint feature searches candidate legal moves before explaining the top recommendation. This is a lightweight browser engine, not Stockfish, and should not be described as grandmaster-strength.
 
-Use Supabase Realtime for room presence and event delivery, Postgres for durable room/match state, and trusted server-side functions for match transitions, timers and score validation. The browser must never hold a Supabase service-role key. Each game should send validated player actions rather than writing official scores directly.
+## Project files
 
-Suggested phases:
-1. Connect Supabase and define room/player/match/round tables with row-level security.
-2. Implement room creation, joining, ready state, presence, host migration and reconnect.
-3. Move match state transitions and scoring to trusted server-side code.
-4. Replace practice opponents with real players and broadcast game events.
-5. Test 2–10 players on desktop and mobile, including disconnect/reconnect cases.
-
-## Files
-
-- `index.html` — app structure
-- `styles.css` — responsive visual system
-- `app.js` — game flow and mini-game prototypes
+- `index.html` — app shell
+- `styles.css` — responsive chess interface
+- `app.js` — board, rules integration, search bot, hints and online rooms
