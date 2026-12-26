@@ -12,6 +12,17 @@ const $ = (s) => document.querySelector(s);
 const chess = new Chess();
 const PIECES = { w:{k:"♔",q:"♕",r:"♖",b:"♗",n:"♘",p:"♙"}, b:{k:"♚",q:"♛",r:"♜",b:"♝",n:"♞",p:"♟"} };
 const VALUE = {p:100,n:320,b:335,r:500,q:900,k:20000};
+const BOT_LEVELS = [{"id":1,"name":"First Steps","elo":100,"skill":0,"depth":1},{"id":2,"name":"Learner","elo":150,"skill":0,"depth":2},{"id":3,"name":"Beginner","elo":200,"skill":1,"depth":2},{"id":4,"name":"Rookie","elo":250,"skill":1,"depth":3},{"id":5,"name":"Casual","elo":300,"skill":2,"depth":3},{"id":6,"name":"Improving","elo":400,"skill":2,"depth":4},{"id":7,"name":"Club Player","elo":500,"skill":3,"depth":5},{"id":8,"name":"Tactician","elo":600,"skill":4,"depth":5},{"id":9,"name":"Strategist","elo":700,"skill":5,"depth":6},{"id":10,"name":"Competent","elo":800,"skill":6,"depth":7},{"id":11,"name":"Intermediate","elo":900,"skill":7,"depth":8},{"id":12,"name":"Advanced Beginner","elo":1000,"skill":8,"depth":9},{"id":13,"name":"Skilled","elo":1150,"skill":9,"depth":10},{"id":14,"name":"Advanced","elo":1300,"skill":10,"depth":11},{"id":15,"name":"Expert","elo":1450,"skill":11,"depth":12},{"id":16,"name":"Strong Expert","elo":1600,"skill":12,"depth":13},{"id":17,"name":"Mastermind","elo":1750,"skill":13,"depth":14},{"id":18,"name":"Candidate","elo":1900,"skill":14,"depth":15},{"id":19,"name":"Master","elo":2050,"skill":15,"depth":16},{"id":20,"name":"International","elo":2200,"skill":16,"depth":17},{"id":21,"name":"Grandmaster","elo":2350,"skill":17,"depth":18},{"id":22,"name":"Super GM","elo":2500,"skill":18,"depth":19},{"id":23,"name":"Elite","elo":2650,"skill":19,"depth":20},{"id":24,"name":"World Champion","elo":2800,"skill":20,"depth":21}];
+let selectedBotId=7, currentBot=BOT_LEVELS[6];
+function renderBotPicker(){
+ const grid=$("#botGrid");if(!grid)return;
+ grid.innerHTML=BOT_LEVELS.map(bot=>'<button type="button" class="bot-choice '+(bot.id===selectedBotId?'selected':'')+'" data-bot-id="'+bot.id+'" aria-pressed="'+(bot.id===selectedBotId)+'"><span class="bot-choice-top"><span>BOT '+String(bot.id).padStart(2,"0")+'</span><span class="bot-check">✓</span></span><strong>'+safeText(bot.name)+'</strong><span class="bot-elo">~'+bot.elo+' Elo</span></button>').join("");
+ const bot=BOT_LEVELS.find(b=>b.id===selectedBotId)||BOT_LEVELS[6];
+ $("#selectedBotName").textContent="Bot "+bot.id+" · "+bot.name;
+ $("#selectedBotElo").textContent="Approx. "+bot.elo+" Elo";
+}
+function selectBot(id){const bot=BOT_LEVELS.find(b=>b.id===Number(id));if(!bot)return;selectedBotId=bot.id;renderBotPicker()}
+
 let mode="bot", humanColor="w", selected=null, legalTargets=[], flipped=false, lastMove=null, lastAnimatedMove=null, gameRewarded=false, gameSaved=false;
 let peer=null, conn=null, room="", isHost=false, onlineReady=false, botBusy=false, hintBusy=false;
 let clocks={w:600,b:600}, clockTimer=null, soundOn=false, lastTip=null;
@@ -34,7 +45,7 @@ function initStockfish(){
  });
  return engineReady;
 }
-function stockfishSearch(fen,depth){
+function stockfishSearch(fen,depth,{skillLevel=20}={}){
  return initStockfish().then(()=>new Promise((resolve,reject)=>{
   if(engineBusy){reject(new Error("Engine is busy"));return;}
   engineBusy=true;
@@ -58,6 +69,8 @@ function stockfishSearch(fen,depth){
   };
   stockfishWorker.addEventListener("message",onMessage);
   try{
+   stockfishWorker.postMessage("setoption name UCI_LimitStrength value false");
+   stockfishWorker.postMessage("setoption name Skill Level value "+Math.max(0,Math.min(20,Math.round(skillLevel))));
    stockfishWorker.postMessage("position fen "+fen);
    stockfishWorker.postMessage("go depth "+depth);
    stopTimer=setTimeout(()=>{if(!settled)stockfishWorker.postMessage("stop");},12000);
@@ -250,7 +263,7 @@ function saveCompletedGame(reason="finished"){
   const winner=chess.turn()==="w"?"b":"w";
   result=winner===humanColor?"win":"loss";
  }
- const game={id:Date.now()+"-"+Math.random().toString(36).slice(2,7),date:new Date().toISOString(),mode,opponent:mode==="bot"?"Chess Bot · Level "+($("#difficulty")?.value||3):"Online opponent",result,reason,moves:chess.history().length,pgn:chess.pgn(),favorite:false};
+ const game={id:Date.now()+"-"+Math.random().toString(36).slice(2,7),date:new Date().toISOString(),mode,opponent:mode==="bot"?"Bot "+currentBot.id+" · "+currentBot.name+" (~"+currentBot.elo+" Elo)":"Online opponent",result,reason,moves:chess.history().length,pgn:chess.pgn(),favorite:false};
  const games=readGameArchive();games.unshift(game);
  try{localStorage.setItem(gameArchiveKey(),JSON.stringify(games.slice(0,100)))}catch{toast("Could not save this game on the device.");return}
  renderGameArchive();
@@ -308,7 +321,22 @@ function updateHistory(){const hist=chess.history();$("#moveCount").textContent=
 function finishPosition(){clearInterval(clockTimer);saveCompletedGame("finished");if(chess.isCheckmate()){const winner=chess.turn()==="w"?"b":"w";completeRankedBotGame(winner===humanColor?1:0,winner===humanColor?"Victory":"Defeat")}else completeRankedBotGame(0.5,"Draw");if(chess.isCheckmate())showGameOver((chess.turn()==="w"?"Black":"White")+" wins by checkmate","The king has no legal escape.");else if(chess.isStalemate())showGameOver("Draw by stalemate","The player to move has no legal move, but is not in check.");else showGameOver("Draw",chess.isThreefoldRepetition()?"Threefold repetition.":chess.isInsufficientMaterial()?"Insufficient material.":"Draw agreed or 50-move rule.");}
 function showGameOver(title,desc){$("#overTitle").textContent=title;$("#overText").textContent=desc;$("#gameOver").classList.remove("hidden")}
 function hideGameOver(){$("#gameOver").classList.add("hidden")}
-function startBot(){if(!requireAuth())return;cleanupOnline();mode="bot";humanColor="w";$("#gameMode").textContent="SINGLE PLAYER";$("#gameHeading").textContent="You vs Chess Bot";$("#opName").textContent="Chess Bot";$("#opDetail").textContent="Black · Search engine";$("#meName").textContent="You";$("#botSettings").classList.remove("hidden");$("#undoBtn").disabled=false;showView("game");newGame();startClock()}
+function startBot(botId=selectedBotId,colorChoice=$("#botColor")?.value||"random"){
+ if(!requireAuth())return;
+ const chosen=BOT_LEVELS.find(b=>b.id===Number(botId))||BOT_LEVELS[6];
+ selectedBotId=chosen.id;currentBot=chosen;
+ cleanupOnline();mode="bot";
+ humanColor=colorChoice==="random"?(Math.random()<0.5?"w":"b"):colorChoice;
+ $("#gameMode").textContent="SINGLE PLAYER";$("#gameHeading").textContent="You vs "+currentBot.name;
+ $("#opName").textContent="Bot "+currentBot.id+" · "+currentBot.name;
+ $("#opDetail").textContent=(humanColor==="w"?"Black":"White")+" · ~"+currentBot.elo+" Elo";
+ $("#meName").textContent="You";$("#meAvatar").textContent=humanColor==="w"?"♔":"♚";$("#opAvatar").textContent=humanColor==="w"?"♚":"♔";
+ $("#meDetail").textContent=(humanColor==="w"?"White":"Black")+" · Your turn";
+ $("#activeBotLabel").textContent="Bot "+currentBot.id+" · "+currentBot.name;
+ $("#activeBotElo").textContent="~"+currentBot.elo+" Elo · Stockfish 19";
+ $("#botSettings").classList.remove("hidden");$("#undoBtn").disabled=false;
+ showView("game");newGame();startClock();
+}
 function openOnline(){if(!requireAuth())return;cleanupOnline();mode="online";$("#botSettings").classList.add("hidden");$("#gameMode").textContent="ONLINE MATCH";$("#gameHeading").textContent="Private chess room";showView("online")}
 function showOnlineGame(color){humanColor=color;$("#gameMode").textContent="ONLINE MATCH · "+(isHost?"HOST":"GUEST");$("#gameHeading").textContent="Room "+room.toUpperCase();$("#opName").textContent=isHost?"Opponent":"Room host";$("#opDetail").textContent=(color==="w"?"Black":"White")+" · Online";$("#meName").textContent="You";$("#meDetail").textContent=(color==="w"?"White":"Black")+" · Online";$("#meAvatar").textContent=color==="w"?"♔":"♚";$("#opAvatar").textContent=color==="w"?"♚":"♔";$("#undoBtn").disabled=true;$("#botSettings").classList.add("hidden");showView("game");newGame();onlineReady=true;startClock()}
 function cleanupOnline(){if(conn){try{conn.close()}catch{}}if(peer){try{peer.destroy()}catch{}}conn=null;peer=null;onlineReady=false;room="";isHost=false;clearInterval(clockTimer)}
@@ -328,8 +356,8 @@ async function think(){
  hintBusy=true;$("#thinking").hidden=false;$("#thinkBtn").disabled=true;
  $("#tipContent").innerHTML='<div class="thinking"><span class="spinner"></span> Stockfish is analyzing the position…</div>';
  try{
-  const depth=Number($("#difficulty").value)>=4?15:12;
-  const result=await stockfishSearch(chess.fen(),depth);
+  const depth=16;
+  const result=await stockfishSearch(chess.fen(),depth,{skillLevel:20});
   const m=uciToMove(new Chess(chess.fen()),result.uci);
   if(!m)throw new Error("No legal move returned");
   lastTip=m;
@@ -345,8 +373,8 @@ async function botMove(){
  if(mode!=="bot"||chess.isGameOver()||chess.turn()===humanColor){botBusy=false;return}
  botBusy=true;$("#statusMessage").textContent="Stockfish is thinking…";
  try{
-  const level=Number($("#difficulty").value),depth=[0,5,8,11,14][level]||11;
-  const result=await stockfishSearch(chess.fen(),depth);
+  const depth=currentBot.depth;
+  const result=await stockfishSearch(chess.fen(),depth,{skillLevel:currentBot.skill});
   const m=uciToMove(chess,result.uci);
   if(!m)throw new Error("No legal move returned");
   chess.move({from:m.from,to:m.to,promotion:m.promotion||"q"});
@@ -354,7 +382,7 @@ async function botMove(){
   if(chess.isGameOver())finishPosition();
  }catch(err){
   toast("Stockfish failed to load. Using the backup bot.");
-  const result=findBestMove(chess,Math.min(3,Number($("#difficulty").value)));
+  const result=findBestMove(chess,Math.max(1,Math.min(3,Math.ceil(currentBot.depth/7))));
   if(result){const m=result.move;chess.move({from:m.from,to:m.to,promotion:m.promotion||"q"});lastMove={from:m.from,to:m.to};render();updateHistory();updateStatus();updateClocks();if(chess.isGameOver())finishPosition();}
  }finally{botBusy=false;}
 }
@@ -384,7 +412,7 @@ async function analyzePosition(){
  const depth=Number($("#analysisDepth").value),fen=chess.fen();
  $("#analyzeBtn").disabled=true;$("#analysisResult").innerHTML='<span class="thinking">Stockfish is calculating…</span>';
  try{
-  const result=await stockfishSearch(fen,depth),m=uciToMove(new Chess(fen),result.uci);
+  const result=await stockfishSearch(fen,depth,{skillLevel:20}),m=uciToMove(new Chess(fen),result.uci);
   $("#analysisResult").innerHTML='<strong>'+safeText(result.evaluation)+'</strong><br>Best move: <strong>'+safeText(m?.san||"—")+'</strong><br><span class="pv">Depth '+depth+' · Position: '+safeText(fen)+'</span>';
  }catch(e){$("#analysisResult").textContent="Analysis engine unavailable: "+e.message}
  finally{$("#analyzeBtn").disabled=false}
@@ -402,9 +430,9 @@ async function coachLastMove(){
  const beforeFen=positions[positions.length-2],afterFen=positions[positions.length-1],move=history[history.length-1];
  $("#coachBtn").disabled=true;$("#coachResult").innerHTML='<span class="thinking">Comparing the position before and after your last move…</span>';
  try{
-  const before=await stockfishSearch(beforeFen,depth);
+  const before=await stockfishSearch(beforeFen,depth,{skillLevel:20});
   const best=uciToMove(new Chess(beforeFen),before.uci);
-  const after=await stockfishSearch(afterFen,depth);
+  const after=await stockfishSearch(afterFen,depth,{skillLevel:20});
   const beforeWhite=whiteScore(before,beforeFen),afterWhite=whiteScore(after,afterFen);
   const mover=beforeFen.split(" ")[1]==="w"?1:-1;
   const loss=(beforeWhite-afterWhite)*mover;
@@ -431,5 +459,8 @@ $("#backToAuth").onclick=()=>{setAuthMode("signup");$("#authEmail").value=pendin
 $("#forgotPassword").onclick=resetPassword;
 $("#signOutBtn").onclick=signOut;
 $("#initialElo").oninput=()=>$("#initialEloValue").textContent=$("#initialElo").value;
-$("#playBot").onclick=()=>{if(requireAuth())startBot()};$("#openOnline").onclick=()=>{if(requireAuth())openOnline()};$("#createOnline").onclick=createOnline;$("#joinOnline").onclick=joinOnline;$("#thinkBtn").onclick=think;$("#undoBtn").onclick=undo;$("#newGameBtn").onclick=()=>{if(mode==="online"){if(isHost){newGame();sendSync()}else toast("Only the host can restart the online match.")}else newGame()};$("#flipBoard").onclick=()=>{flipped=!flipped;render()};$("#rematch").onclick=()=>{if(mode==="online"&&!isHost){toast("Ask the host to start a rematch.");return}newGame();if(mode==="online")sendSync();startClock()};$("#closeOver").onclick=hideGameOver;$("#difficulty").onchange=()=>toast("Bot strength updated.");$("#analyzeBtn").onclick=analyzePosition;$("#coachBtn").onclick=coachLastMove;$("#soundToggle").onclick=()=>{soundOn=!soundOn;$("#soundToggle").textContent="SOUND "+(soundOn?"ON":"OFF")};document.querySelectorAll("[data-home]").forEach(b=>b.onclick=()=>{cleanupOnline();showView("home");setConnection("READY")});
-initPersonalization();renderElo();renderGameArchive();render();updateStatus();updateHistory();bootAuth();
+$("#playBot").onclick=()=>{if(requireAuth()){renderBotPicker();showView("botSelect")}};
+$("#botGrid").addEventListener("click",event=>{const card=event.target.closest("[data-bot-id]");if(card)selectBot(card.dataset.botId)});
+$("#startSelectedBot").onclick=()=>startBot(selectedBotId,$("#botColor").value);
+$("#changeBotBtn").onclick=()=>{selectedBotId=currentBot.id;renderBotPicker();showView("botSelect")};$("#openOnline").onclick=()=>{if(requireAuth())openOnline()};$("#createOnline").onclick=createOnline;$("#joinOnline").onclick=joinOnline;$("#thinkBtn").onclick=think;$("#undoBtn").onclick=undo;$("#newGameBtn").onclick=()=>{if(mode==="online"){if(isHost){newGame();sendSync()}else toast("Only the host can restart the online match.")}else newGame()};$("#flipBoard").onclick=()=>{flipped=!flipped;render()};$("#rematch").onclick=()=>{if(mode==="online"&&!isHost){toast("Ask the host to start a rematch.");return}newGame();if(mode==="online")sendSync();startClock()};$("#closeOver").onclick=hideGameOver;$("#analyzeBtn").onclick=analyzePosition;$("#coachBtn").onclick=coachLastMove;$("#soundToggle").onclick=()=>{soundOn=!soundOn;$("#soundToggle").textContent="SOUND "+(soundOn?"ON":"OFF")};document.querySelectorAll("[data-home]").forEach(b=>b.onclick=()=>{cleanupOnline();showView("home");setConnection("READY")});
+initPersonalization();renderBotPicker();renderElo();renderGameArchive();render();updateStatus();updateHistory();bootAuth();
